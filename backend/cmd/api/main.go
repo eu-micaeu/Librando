@@ -5,11 +5,13 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -18,8 +20,11 @@ import (
 )
 
 type application struct {
-	mongoClient *mongo.Client
-	database    *mongo.Database
+	mongoClient   *mongo.Client
+	database      *mongo.Database
+	jwtSecret     []byte
+	jwtExpiration time.Duration
+	cookieSecure  bool
 }
 
 type user struct {
@@ -40,6 +45,19 @@ func main() {
 	port := os.Getenv("PORT")
 	mongoURI := os.Getenv("MONGO_URI")
 	databaseName := os.Getenv("MONGO_DATABASE")
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		log.Fatal("JWT_SECRET is required")
+	}
+
+	expirationHours, err := strconv.Atoi(os.Getenv("JWT_EXPIRATION_HOURS"))
+	if err != nil || expirationHours <= 0 {
+		log.Fatal("JWT_EXPIRATION_HOURS must be a positive integer")
+	}
+	cookieSecure, err := strconv.ParseBool(os.Getenv("COOKIE_SECURE"))
+	if err != nil {
+		log.Fatal("COOKIE_SECURE must be true or false")
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -58,7 +76,13 @@ func main() {
 		log.Fatalf("ping MongoDB: %v", err)
 	}
 
-	app := &application{mongoClient: client, database: client.Database(databaseName)}
+	app := &application{
+		mongoClient:   client,
+		database:      client.Database(databaseName),
+		jwtSecret:     []byte(jwtSecret),
+		jwtExpiration: time.Duration(expirationHours) * time.Hour,
+		cookieSecure:  cookieSecure,
+	}
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 	router.Use(cors.New(cors.Config{
@@ -71,6 +95,8 @@ func main() {
 	router.GET("/api/health", app.health)
 	router.POST("/api/auth/register", app.register)
 	router.POST("/api/auth/login", app.login)
+	router.GET("/api/auth/me", app.me)
+	router.POST("/api/auth/logout", app.logout)
 
 	log.Printf("LibrasOn API listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, router); err != nil {
@@ -156,5 +182,92 @@ func (app *application) login(c *gin.Context) {
 		return
 	}
 
+	token, err := app.createToken(stored)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "não foi possível criar a sessão"})
+		return
+	}
+	app.setAuthCookie(c, token)
+
 	c.JSON(http.StatusOK, gin.H{"user": gin.H{"id": stored.ID.Hex(), "name": stored.Name, "email": stored.Email}})
+}
+
+func (app *application) me(c *gin.Context) {
+	claims, ok := app.tokenClaims(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sessão não encontrada"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"user": gin.H{
+		"id":    claims.Subject,
+		"name":  claims.Name,
+		"email": claims.Email,
+	}})
+}
+
+func (app *application) logout(c *gin.Context) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     "librason_token",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   app.cookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+	c.Status(http.StatusNoContent)
+}
+
+type tokenClaims struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	jwt.RegisteredClaims
+}
+
+func (app *application) createToken(account user) (string, error) {
+	now := time.Now()
+	claims := tokenClaims{
+		Name:  account.Name,
+		Email: account.Email,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   account.ID.Hex(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(app.jwtExpiration)),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(app.jwtSecret)
+}
+
+func (app *application) setAuthCookie(c *gin.Context, token string) {
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     "librason_token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(app.jwtExpiration.Seconds()),
+		HttpOnly: true,
+		Secure:   app.cookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (app *application) tokenClaims(c *gin.Context) (*tokenClaims, bool) {
+	cookie, err := c.Request.Cookie("librason_token")
+	if err != nil || cookie.Value == "" {
+		return nil, false
+	}
+
+	claims := &tokenClaims{}
+	token, err := jwt.ParseWithClaims(cookie.Value, claims, func(token *jwt.Token) (interface{}, error) {
+		if token.Method != jwt.SigningMethodHS256 {
+			return nil, jwt.ErrTokenSignatureInvalid
+		}
+		return app.jwtSecret, nil
+	})
+	if err != nil || !token.Valid {
+		return nil, false
+	}
+
+	return claims, true
 }

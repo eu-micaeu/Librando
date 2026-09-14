@@ -15,6 +15,9 @@ function App() {
   const [user, setUser] = useState<User | null>(null)
   const [message, setMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [currentPath, setCurrentPath] = useState(window.location.pathname)
+  const [isCheckingSession, setIsCheckingSession] = useState(window.location.pathname === '/home')
+  const [toast, setToast] = useState('')
 
   useEffect(() => {
     fetch(`${apiUrl}/health`)
@@ -25,6 +28,38 @@ function App() {
       .catch(() => setHealth('offline'))
   }, [])
 
+  useEffect(() => {
+    function handlePopState() {
+      setCurrentPath(window.location.pathname)
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    if (currentPath !== '/home') return
+
+    fetch(`${apiUrl}/auth/me`, { credentials: 'include' })
+      .then((response) => {
+        if (!response.ok) throw new Error('Sessão expirada')
+        return response.json()
+      })
+      .then((data) => setUser(data.user))
+      .catch(() => navigate('/'))
+      .finally(() => setIsCheckingSession(false))
+  }, [currentPath])
+
+  function navigate(path: string) {
+    window.history.pushState({}, '', path)
+    setCurrentPath(path)
+  }
+
+  function showToast(text: string) {
+    setToast(text)
+    window.setTimeout(() => setToast(''), 3500)
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
@@ -34,13 +69,20 @@ function App() {
       const response = await fetch(`${apiUrl}/auth/${mode}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ name, email, password }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error ?? 'Não foi possível concluir a operação.')
-      setUser(data.user)
       setPassword('')
-      setMessage(mode === 'register' ? 'Sua conta foi criada.' : 'Login realizado com sucesso.')
+      if (mode === 'login') {
+        setUser(data.user)
+        showToast('Login realizado com sucesso.')
+        navigate('/home')
+      } else {
+        setMode('login')
+        setMessage('Conta criada. Entre para continuar.')
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Não foi possível concluir a operação.')
     } finally {
@@ -48,8 +90,38 @@ function App() {
     }
   }
 
+  async function handleLogout() {
+    await fetch(`${apiUrl}/auth/logout`, { method: 'POST', credentials: 'include' })
+    setUser(null)
+    navigate('/')
+  }
+
+  if (currentPath === '/home') {
+    if (isCheckingSession) return <main className="route-state">Carregando seu espaço...</main>
+
+    return (
+      <main className="home-page">
+        {toast && <div className="toast" role="status">{toast}</div>}
+        <header className="home-header">
+          <div className="brand-mark brand-mark-dark" aria-hidden="true">L</div>
+          <button className="secondary-button" type="button" onClick={handleLogout}>Sair</button>
+        </header>
+        <section className="home-content">
+          <p className="eyebrow">Seu espaço LibrasOn</p>
+          <h1>Olá, {user?.name}.</h1>
+          <p>Seu caminho de aprendizagem começa aqui. Em breve você poderá acompanhar trilhas, práticas e conexões da comunidade.</p>
+          <div className="home-note">
+            <span>PRÓXIMA EXPERIÊNCIA</span>
+            <strong>Conteúdos acessíveis para aprender no seu ritmo.</strong>
+          </div>
+        </section>
+      </main>
+    )
+  }
+
   return (
     <main className="shell">
+      {toast && <div className="toast" role="status">{toast}</div>}
       <section className="hero">
         <div className="hero-copy">
           <div className="brand-mark" aria-hidden="true">L</div>
@@ -72,7 +144,7 @@ function App() {
               <p className="eyebrow">Acesso liberado</p>
               <h2>Olá, {user.name}.</h2>
               <p>Seu perfil está pronto para começar uma nova forma de conexão.</p>
-              <button className="secondary-button" type="button" onClick={() => setUser(null)}>Sair</button>
+              <button className="secondary-button" type="button" onClick={handleLogout}>Sair</button>
             </div>
           ) : (
             <>

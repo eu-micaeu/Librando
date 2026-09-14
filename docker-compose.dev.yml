@@ -29,6 +29,9 @@ services:
       MONGO_URI: ${MONGO_DEV_URI}
       MONGO_DATABASE: ${MONGO_DEV_DATABASE}
       CORS_ORIGIN: ${CORS_DEV_ORIGIN}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_HOURS: ${JWT_EXPIRATION_HOURS}
+      COOKIE_SECURE: ${COOKIE_SECURE_DEV}
     volumes:
       - ./backend:/app
       - backend_go_cache_dev:/go/pkg/mod
