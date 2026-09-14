@@ -9,22 +9,36 @@ Arquitetura inicial do LibrasOn com React no frontend, Go no backend e MongoDB c
 - **Banco:** MongoDB 7
 - **Infraestrutura:** Docker Compose, rede privada e volume persistente
 
-## Executar
+## Executar em desenvolvimento
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose -f docker-compose.dev.yml up --build
 ```
 
-A aplicação ficará disponível em `http://localhost:5173` e a API em `http://localhost:8080/api/health`.
+O frontend fica disponível em `http://localhost:5173` e a API em `http://localhost:8080/api/health`. O frontend usa Vite HMR e o backend usa Air: alterações em `frontend/src` atualizam o navegador e alterações em `backend` recompilam e reiniciam a API.
 
-Para encerrar os serviços:
+Para encerrar o ambiente de desenvolvimento:
 
 ```bash
-docker compose down
+docker compose -f docker-compose.dev.yml down
 ```
 
-Os dados do Mongo ficam no volume Docker `librason_mongodb_data`. Para removê-los também, use `docker compose down -v`.
+## Executar em produção
+
+```bash
+docker compose -f docker-compose.prod.yml up --build -d
+```
+
+O frontend de produção fica em `http://localhost:5174` e a API em `http://localhost:8081/api/health`. O Compose constrói e mantém as imagens `librason-frontend:prod` e `librason-backend:prod`.
+
+Para encerrar a produção:
+
+```bash
+docker compose -f docker-compose.prod.yml down
+```
+
+Os dados ficam em volumes separados por ambiente. Para removê-los também, use `docker compose -f docker-compose.dev.yml down -v` ou o equivalente de produção.
 
 ## Desenvolvimento local
 

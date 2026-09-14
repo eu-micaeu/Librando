@@ -1,11 +1,20 @@
-import { useEffect, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 
 type HealthState = 'checking' | 'online' | 'offline'
+type AuthMode = 'login' | 'register'
+type User = { id: string; name: string; email: string }
 
-const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api'
+const apiUrl = import.meta.env.VITE_API_URL
 
 function App() {
   const [health, setHealth] = useState<HealthState>('checking')
+  const [mode, setMode] = useState<AuthMode>('register')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [user, setUser] = useState<User | null>(null)
+  const [message, setMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     fetch(`${apiUrl}/health`)
@@ -16,27 +25,94 @@ function App() {
       .catch(() => setHealth('offline'))
   }, [])
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setMessage('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch(`${apiUrl}/auth/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error ?? 'Não foi possível concluir a operação.')
+      setUser(data.user)
+      setPassword('')
+      setMessage(mode === 'register' ? 'Sua conta foi criada.' : 'Login realizado com sucesso.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir a operação.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   return (
     <main className="shell">
       <section className="hero">
-        <div className="brand-mark" aria-hidden="true">L</div>
-        <p className="eyebrow">Plataforma de acessibilidade</p>
-        <h1>LibrasOn</h1>
-        <p className="intro">
-          Um espaço digital para aproximar comunicação, educação e comunidade em Libras.
-        </p>
-        <div className={`status status-${health}`}>
-          <span className="status-dot" />
-          {health === 'checking' && 'Conectando à API...'}
-          {health === 'online' && 'API e banco conectados'}
-          {health === 'offline' && 'API indisponível'}
+        <div className="hero-copy">
+          <div className="brand-mark" aria-hidden="true">L</div>
+          <p className="eyebrow">Plataforma de acessibilidade</p>
+          <h1>LibrasOn</h1>
+          <p className="intro">
+            Comunicação que aproxima. Um espaço para aprender, praticar e viver Libras com mais autonomia.
+          </p>
+          <div className={`status status-${health}`}>
+            <span className="status-dot" />
+            {health === 'checking' && 'Conectando à API...'}
+            {health === 'online' && 'API e banco conectados'}
+            {health === 'offline' && 'API indisponível'}
+          </div>
+        </div>
+
+        <div className="auth-panel">
+          {user ? (
+            <div className="welcome-state">
+              <p className="eyebrow">Acesso liberado</p>
+              <h2>Olá, {user.name}.</h2>
+              <p>Seu perfil está pronto para começar uma nova forma de conexão.</p>
+              <button className="secondary-button" type="button" onClick={() => setUser(null)}>Sair</button>
+            </div>
+          ) : (
+            <>
+              <div className="auth-heading">
+                <p className="eyebrow">Entre na comunidade</p>
+                <h2>{mode === 'register' ? 'Comece sua jornada.' : 'Que bom ver você.'}</h2>
+              </div>
+              <div className="auth-tabs" role="tablist" aria-label="Autenticação">
+                <button className={mode === 'register' ? 'active' : ''} type="button" onClick={() => { setMode('register'); setMessage('') }}>Criar conta</button>
+                <button className={mode === 'login' ? 'active' : ''} type="button" onClick={() => { setMode('login'); setMessage('') }}>Entrar</button>
+              </div>
+              <form onSubmit={handleSubmit}>
+                {mode === 'register' && (
+                  <label>
+                    Nome
+                    <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Como podemos chamar você?" required />
+                  </label>
+                )}
+                <label>
+                  Email
+                  <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="voce@email.com" required />
+                </label>
+                <label>
+                  Senha
+                  <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 6 caracteres" minLength={6} required />
+                </label>
+                <button className="primary-button" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? 'Aguarde...' : mode === 'register' ? 'Criar minha conta' : 'Entrar na conta'}
+                </button>
+              </form>
+              {message && <p className="form-message" role="status">{message}</p>}
+            </>
+          )}
         </div>
       </section>
 
       <section className="workspace" aria-label="Visão geral">
         <div className="section-heading">
           <p className="eyebrow">Próximo passo</p>
-          <h2>Vamos construir essa experiência juntos.</h2>
+          <h2>Um começo simples para uma experiência mais acessível.</h2>
         </div>
         <div className="feature-grid">
           <article>

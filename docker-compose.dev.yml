@@ -1,0 +1,73 @@
+services:
+  mongodb_dev:
+    image: mongo:7.0
+    container_name: librason_mongodb_dev
+    ports:
+      - "${MONGODB_DEV_PORT}:27017"
+    volumes:
+      - mongodb_data_dev:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - librason_dev_network
+
+  backend_dev:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: librason_backend_dev
+    working_dir: /app
+    ports:
+      - "${BACKEND_DEV_PORT}:${BACKEND_DEV_INTERNAL_PORT}"
+    environment:
+      APP_ENV: ${APP_ENV}
+      PORT: ${BACKEND_DEV_INTERNAL_PORT}
+      MONGO_URI: ${MONGO_DEV_URI}
+      MONGO_DATABASE: ${MONGO_DEV_DATABASE}
+      CORS_ORIGIN: ${CORS_DEV_ORIGIN}
+    volumes:
+      - ./backend:/app
+      - backend_go_cache_dev:/go/pkg/mod
+      - backend_build_cache_dev:/root/.cache/go-build
+    depends_on:
+      mongodb_dev:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - librason_dev_network
+
+  frontend_dev:
+    image: node:22-alpine
+    container_name: librason_frontend_dev
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port ${FRONTEND_DEV_INTERNAL_PORT}"
+    ports:
+      - "${FRONTEND_DEV_PORT}:${FRONTEND_DEV_INTERNAL_PORT}"
+    environment:
+      NODE_ENV: ${NODE_ENV_DEV}
+      VITE_API_URL: ${VITE_DEV_API_URL}
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules_dev:/app/node_modules
+    depends_on:
+      - backend_dev
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    networks:
+      - librason_dev_network
+
+volumes:
+  mongodb_data_dev:
+  backend_go_cache_dev:
+  backend_build_cache_dev:
+  frontend_node_modules_dev:
+
+networks:
+  librason_dev_network:
+    driver: bridge

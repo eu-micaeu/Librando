@@ -1,13 +1,28 @@
-up:
-	docker compose up --build -d
+dev-up:
+	docker compose -f docker-compose.dev.yml up --build -d
 
-down:
-	docker compose down
+dev-down:
+	docker compose -f docker-compose.dev.yml down
 
-logs:
-	docker compose logs -f
+dev-logs:
+	docker compose -f docker-compose.dev.yml logs -f
 
-restart: down up
+prod-up:
+	docker compose -f docker-compose.prod.yml up --build -d
+
+prod-down:
+	docker compose -f docker-compose.prod.yml down
+
+prod-logs:
+	docker compose -f docker-compose.prod.yml logs -f
+
+up: dev-up
+
+down: dev-down
+
+logs: dev-logs
+
+restart: dev-down dev-up
 
 test:
 	cd backend && go test ./...
