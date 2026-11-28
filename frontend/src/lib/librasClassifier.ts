@@ -375,7 +375,6 @@ function getChecksForSign(signId: string, f: HandFeatures): RuleCheck[] {
       ]
 
     case 'V':
-    case '2':
       return [
         { weight: 18, passed: f.direction === 'up', hint: 'Aponte indicador e médio para cima.' },
         { weight: 22, passed: f.curls.index === 'extended', finger: 'index', hint: 'Estique o indicador para cima.' },
@@ -387,7 +386,6 @@ function getChecksForSign(signId: string, f: HandFeatures): RuleCheck[] {
       ]
 
     case 'W':
-    case '3':
       return [
         { weight: 18, passed: f.direction === 'up', hint: 'Aponte os três dedos para cima.' },
         { weight: 22, passed: f.curls.index === 'extended', finger: 'index', hint: 'Estique o dedo indicador para cima.' },
@@ -489,35 +487,89 @@ function getChecksForSign(signId: string, f: HandFeatures): RuleCheck[] {
         { weight: 16, passed: isFolded(f.curls.ring), finger: 'ring', hint: 'Feche o dedo anelar na palma.' },
       ]
 
-    case '1':
-      return [
+    case '1': {
+      // Accept both official LIBRAS cardinal 1 (thumb up, 4 fingers closed) and quantity 1 (index up)
+      const cardinal = [
+        { weight: 14, passed: f.direction === 'up' || f.direction === 'side', hint: 'Mantenha o polegar apontando para cima.' },
+        { weight: 32, passed: f.thumbPointsUp && !f.thumbAcrossPalm, partial: f.thumbExtended ? 0.5 : 0, finger: 'thumb' as FingerName, hint: 'Estique o polegar para cima (ou apenas o indicador).' },
+        { weight: 16, passed: isFolded(f.curls.index), finger: 'index' as FingerName, hint: 'Feche o indicador.' },
+        { weight: 16, passed: isFolded(f.curls.middle), finger: 'middle' as FingerName, hint: 'Feche o dedo médio.' },
+        { weight: 16, passed: isFolded(f.curls.ring), finger: 'ring' as FingerName, hint: 'Feche o dedo anelar.' },
+        { weight: 16, passed: isFolded(f.curls.pinky), finger: 'pinky' as FingerName, hint: 'Feche o dedo mínimo.' },
+      ]
+      const quantity = [
         { weight: 18, passed: f.direction === 'up', hint: 'Aponte o indicador reto para cima.' },
-        { weight: 30, passed: f.curls.index === 'extended', finger: 'index', hint: 'Estique apenas o indicador para cima.' },
-        { weight: 16, passed: isFolded(f.curls.middle), finger: 'middle', hint: 'Feche o dedo médio na palma.' },
-        { weight: 16, passed: isFolded(f.curls.ring), finger: 'ring', hint: 'Feche o dedo anelar na palma.' },
-        { weight: 16, passed: isFolded(f.curls.pinky), finger: 'pinky', hint: 'Feche o dedo mínimo na palma.' },
-        { weight: 20, passed: !f.thumbExtended, finger: 'thumb', hint: 'Recolha o polegar na frente da palma.' },
+        { weight: 30, passed: f.curls.index === 'extended', finger: 'index' as FingerName, hint: 'Estique apenas o indicador para cima.' },
+        { weight: 16, passed: isFolded(f.curls.middle), finger: 'middle' as FingerName, hint: 'Feche o dedo médio na palma.' },
+        { weight: 16, passed: isFolded(f.curls.ring), finger: 'ring' as FingerName, hint: 'Feche o dedo anelar na palma.' },
+        { weight: 16, passed: isFolded(f.curls.pinky), finger: 'pinky' as FingerName, hint: 'Feche o dedo mínimo na palma.' },
+        { weight: 20, passed: !f.thumbExtended, finger: 'thumb' as FingerName, hint: 'Recolha o polegar na frente da palma.' },
+      ]
+      return scoreChecks('1', cardinal).score >= scoreChecks('1', quantity).score ? cardinal : quantity
+    }
+
+    case '2': {
+      // Accept both official LIBRAS cardinal 2 (thumb + index in horizontal L) and quantity 2 (index + middle up)
+      const cardinal = [
+        { weight: 16, passed: f.direction === 'side' || f.direction === 'up', hint: 'Estenda o indicador para o lado e o polegar para cima.' },
+        { weight: 26, passed: f.curls.index === 'extended', finger: 'index' as FingerName, hint: 'Estique o indicador.' },
+        { weight: 28, passed: f.thumbExtended || f.thumbPointsUp, finger: 'thumb' as FingerName, hint: 'Estique o polegar formando L com o indicador.' },
+        { weight: 14, passed: isFolded(f.curls.middle), finger: 'middle' as FingerName, hint: 'Feche o dedo médio.' },
+        { weight: 14, passed: isFolded(f.curls.ring), finger: 'ring' as FingerName, hint: 'Feche o dedo anelar.' },
+        { weight: 14, passed: isFolded(f.curls.pinky), finger: 'pinky' as FingerName, hint: 'Feche o dedo mínimo.' },
+      ]
+      const quantity = [
+        { weight: 18, passed: f.direction === 'up', hint: 'Aponte indicador e médio para cima.' },
+        { weight: 22, passed: f.curls.index === 'extended', finger: 'index' as FingerName, hint: 'Estique o indicador.' },
+        { weight: 22, passed: f.curls.middle === 'extended', finger: 'middle' as FingerName, hint: 'Estique o dedo médio.' },
+        { weight: 22, passed: f.indexMiddleTipDist >= 0.3, partial: 0.45, finger: 'middle' as FingerName, hint: 'Separe indicador e médio.' },
+        { weight: 14, passed: isFolded(f.curls.ring), finger: 'ring' as FingerName, hint: 'Feche o anelar.' },
+        { weight: 14, passed: isFolded(f.curls.pinky), finger: 'pinky' as FingerName, hint: 'Feche o mínimo.' },
+        { weight: 14, passed: !f.thumbExtended, finger: 'thumb' as FingerName, hint: 'Dobre o polegar.' },
+      ]
+      return scoreChecks('2', cardinal).score >= scoreChecks('2', quantity).score ? cardinal : quantity
+    }
+
+    case '3':
+      return [
+        { weight: 16, passed: f.direction === 'side' || f.direction === 'up', hint: 'Estenda os três dedos na horizontal ou para cima.' },
+        { weight: 22, passed: f.curls.index === 'extended', finger: 'index', hint: 'Estique o dedo indicador.' },
+        { weight: 22, passed: f.curls.middle === 'extended', finger: 'middle', hint: 'Estique o dedo médio.' },
+        { weight: 22, passed: f.curls.ring === 'extended', finger: 'ring', hint: 'Estique o dedo anelar.' },
+        { weight: 20, passed: isNotExtended(f.curls.pinky), finger: 'pinky', hint: 'Dobre o dedo mínimo.' },
+        { weight: 16, passed: !f.thumbExtended, finger: 'thumb', hint: 'Dobre o polegar sobre o dedo mínimo.' },
       ]
 
     case '4':
       return [
-        { weight: 18, passed: f.direction === 'up', hint: 'Mantenha os quatro dedos apontando para cima.' },
+        { weight: 16, passed: f.direction === 'side' || f.direction === 'up', hint: 'Estenda os quatro dedos na horizontal ou para cima.' },
         { weight: 18, passed: f.curls.index === 'extended', finger: 'index', hint: 'Estique o indicador.' },
         { weight: 18, passed: f.curls.middle === 'extended', finger: 'middle', hint: 'Estique o dedo médio.' },
         { weight: 18, passed: f.curls.ring === 'extended', finger: 'ring', hint: 'Estique o dedo anelar.' },
         { weight: 18, passed: f.curls.pinky === 'extended', finger: 'pinky', hint: 'Estique o dedo mínimo.' },
-        { weight: 28, passed: !f.thumbExtended, finger: 'thumb', hint: 'Dobre o polegar na palma (aberto representa 5).' },
+        { weight: 28, passed: !f.thumbExtended, finger: 'thumb', hint: 'Dobre o polegar na palma.' },
       ]
 
-    case '5':
-      return [
-        { weight: 16, passed: f.direction === 'up', hint: 'Mostre a palma aberta voltada para a câmera.' },
-        { weight: 24, passed: f.thumbExtended, finger: 'thumb', hint: 'Abra bem o polegar para fora.' },
-        { weight: 18, passed: f.curls.index === 'extended', finger: 'index', hint: 'Estique o indicador.' },
-        { weight: 18, passed: f.curls.middle === 'extended', finger: 'middle', hint: 'Estique o dedo médio.' },
-        { weight: 18, passed: f.curls.ring === 'extended', finger: 'ring', hint: 'Estique o dedo anelar.' },
-        { weight: 18, passed: f.curls.pinky === 'extended', finger: 'pinky', hint: 'Estique o dedo mínimo.' },
+    case '5': {
+      // Accept both official LIBRAS cardinal 5 (hooked index+middle, ring+pinky folded) and open 5 fingers
+      const cardinal = [
+        { weight: 16, passed: f.direction === 'up' || f.direction === 'side', hint: 'Mantenha a mão voltada para a câmera.' },
+        { weight: 26, passed: f.curls.index === 'curved', partial: f.curls.index === 'extended' ? 0.35 : 0, finger: 'index' as FingerName, hint: 'Curve o indicador em formato de gancho.' },
+        { weight: 26, passed: f.curls.middle === 'curved', partial: f.curls.middle === 'extended' ? 0.35 : 0, finger: 'middle' as FingerName, hint: 'Curve o dedo médio em gancho acompanhando o indicador.' },
+        { weight: 16, passed: isFolded(f.curls.ring), finger: 'ring' as FingerName, hint: 'Dobre o dedo anelar.' },
+        { weight: 16, passed: isFolded(f.curls.pinky), finger: 'pinky' as FingerName, hint: 'Dobre o dedo mínimo.' },
+        { weight: 16, passed: !f.thumbExtended, finger: 'thumb' as FingerName, hint: 'Apoie o polegar na frente dos dedos dobrados.' },
       ]
+      const openPalm = [
+        { weight: 16, passed: f.direction === 'up', hint: 'Mostre a palma aberta voltada para a câmera.' },
+        { weight: 24, passed: f.thumbExtended, finger: 'thumb' as FingerName, hint: 'Abra bem o polegar para fora.' },
+        { weight: 18, passed: f.curls.index === 'extended', finger: 'index' as FingerName, hint: 'Estique o indicador.' },
+        { weight: 18, passed: f.curls.middle === 'extended', finger: 'middle' as FingerName, hint: 'Estique o dedo médio.' },
+        { weight: 18, passed: f.curls.ring === 'extended', finger: 'ring' as FingerName, hint: 'Estique o dedo anelar.' },
+        { weight: 18, passed: f.curls.pinky === 'extended', finger: 'pinky' as FingerName, hint: 'Estique o dedo mínimo.' },
+      ]
+      return scoreChecks('5', cardinal).score >= scoreChecks('5', openPalm).score ? cardinal : openPalm
+    }
 
     case '6':
       return [

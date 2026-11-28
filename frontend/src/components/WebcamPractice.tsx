@@ -596,14 +596,31 @@ export function WebcamPractice(props: WebcamPracticeProps) {
               </div>
 
               <div className="lab-readout">
-                <span className="eyebrow">Sinal identificado</span>
-                <div className="lab-big-letter">
-                  {labMatches[0] && labMatches[0].score >= 65 ? labMatches[0].signId : '—'}
+                <div className="lab-readout-top">
+                  <div>
+                    <span className="eyebrow">Sinal identificado</span>
+                    <div className="lab-big-letter">
+                      {labMatches[0] && labMatches[0].score >= 65 ? labMatches[0].signId : '—'}
+                    </div>
+                  </div>
+                  <div className="lab-thumb-frame">
+                    {labMatches[0] && labMatches[0].score >= 65 && SIGN_LIBRARY[labMatches[0].signId] ? (
+                      <img
+                        src={`/signs/${labMatches[0].signId}.png`}
+                        alt={`Referência em Libras para ${labMatches[0].signId}`}
+                        className="lab-thumb-img"
+                        width={84}
+                        height={84}
+                      />
+                    ) : (
+                      <span className="lab-thumb-placeholder">Libras</span>
+                    )}
+                  </div>
                 </div>
                 <p className="lab-sign-note">
                   {labMatches[0] && labMatches[0].score >= 65 && SIGN_LIBRARY[labMatches[0].signId]
                     ? SIGN_LIBRARY[labMatches[0].signId].howTo
-                    : 'Mostre uma mão centralizada à câmera para ver a descrição do sinal identificado.'}
+                    : 'Mostre uma mão centralizada à câmera para ver a imagem e a descrição do sinal.'}
                 </p>
               </div>
 
