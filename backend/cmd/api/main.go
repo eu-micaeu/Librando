@@ -97,6 +97,8 @@ func main() {
 	router.POST("/api/auth/login", app.login)
 	router.GET("/api/auth/me", app.me)
 	router.POST("/api/auth/logout", app.logout)
+	router.GET("/api/learning/progress", app.getProgress)
+	router.POST("/api/learning/lessons/:lessonId/complete", app.completeLesson)
 
 	log.Printf("LibrasOn API listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, router); err != nil {

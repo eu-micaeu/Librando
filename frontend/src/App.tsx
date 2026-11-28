@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { LearningDashboard } from './components/LearningDashboard'
+import { fetchProgress, type ProgressSummary, type User } from './lib/api'
 
 type HealthState = 'checking' | 'online' | 'offline'
 type AuthMode = 'login' | 'register'
-type User = { id: string; name: string; email: string }
 
 const apiUrl = import.meta.env.VITE_API_URL
 
@@ -13,6 +14,8 @@ function App() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [user, setUser] = useState<User | null>(null)
+  const [progress, setProgress] = useState<ProgressSummary | null>(null)
+  const [isLoadingProgress, setIsLoadingProgress] = useState(false)
   const [message, setMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [currentPath, setCurrentPath] = useState(window.location.pathname)
@@ -40,12 +43,20 @@ function App() {
   useEffect(() => {
     if (currentPath !== '/home') return
 
+    setIsCheckingSession(true)
     fetch(`${apiUrl}/auth/me`, { credentials: 'include' })
       .then((response) => {
         if (!response.ok) throw new Error('Sessão expirada')
         return response.json()
       })
-      .then((data) => setUser(data.user))
+      .then((data) => {
+        setUser(data.user)
+        setIsLoadingProgress(true)
+        return fetchProgress()
+          .then((summary) => setProgress(summary))
+          .catch(() => setProgress(null))
+          .finally(() => setIsLoadingProgress(false))
+      })
       .catch(() => navigate('/'))
       .finally(() => setIsCheckingSession(false))
   }, [currentPath])
@@ -93,6 +104,7 @@ function App() {
   async function handleLogout() {
     await fetch(`${apiUrl}/auth/logout`, { method: 'POST', credentials: 'include' })
     setUser(null)
+    setProgress(null)
     navigate('/')
   }
 
@@ -100,22 +112,19 @@ function App() {
     if (isCheckingSession) return <main className="route-state">Carregando seu espaço...</main>
 
     return (
-      <main className="home-page">
+      <>
         {toast && <div className="toast" role="status">{toast}</div>}
-        <header className="home-header">
-          <div className="brand-mark brand-mark-dark" aria-hidden="true">L</div>
-          <button className="secondary-button" type="button" onClick={handleLogout}>Sair</button>
-        </header>
-        <section className="home-content">
-          <p className="eyebrow">Seu espaço LibrasOn</p>
-          <h1>Olá, {user?.name}.</h1>
-          <p>Seu caminho de aprendizagem começa aqui. Em breve você poderá acompanhar trilhas, práticas e conexões da comunidade.</p>
-          <div className="home-note">
-            <span>PRÓXIMA EXPERIÊNCIA</span>
-            <strong>Conteúdos acessíveis para aprender no seu ritmo.</strong>
-          </div>
-        </section>
-      </main>
+        <LearningDashboard
+          user={user}
+          progress={progress}
+          isLoadingProgress={isLoadingProgress}
+          onProgressUpdated={(updated, xpEarned) => {
+            setProgress(updated)
+            showToast(`Lição concluída! +${xpEarned} XP salvos na sua trilha.`)
+          }}
+          onLogout={handleLogout}
+        />
+      </>
     )
   }
 
@@ -128,14 +137,8 @@ function App() {
           <p className="eyebrow">Plataforma de acessibilidade</p>
           <h1>LibrasOn</h1>
           <p className="intro">
-            Comunicação que aproxima. Um espaço para aprender, praticar e viver Libras com mais autonomia.
+            Comunicação que aproxima. Um espaço para aprender, praticar Libras pela webcam e evoluir no seu ritmo.
           </p>
-          <div className={`status status-${health}`}>
-            <span className="status-dot" />
-            {health === 'checking' && 'Conectando à API...'}
-            {health === 'online' && 'API e banco conectados'}
-            {health === 'offline' && 'API indisponível'}
-          </div>
         </div>
 
         <div className="auth-panel">
@@ -143,8 +146,13 @@ function App() {
             <div className="welcome-state">
               <p className="eyebrow">Acesso liberado</p>
               <h2>Olá, {user.name}.</h2>
-              <p>Seu perfil está pronto para começar uma nova forma de conexão.</p>
-              <button className="secondary-button" type="button" onClick={handleLogout}>Sair</button>
+              <p>Sua trilha de Libras com reconhecimento por webcam está pronta.</p>
+              <div className="welcome-actions">
+                <button className="primary-button" type="button" onClick={() => navigate('/home')}>
+                  Abrir minha trilha
+                </button>
+                <button className="secondary-button" type="button" onClick={handleLogout}>Sair</button>
+              </div>
             </div>
           ) : (
             <>
@@ -183,24 +191,24 @@ function App() {
 
       <section className="workspace" aria-label="Visão geral">
         <div className="section-heading">
-          <p className="eyebrow">Próximo passo</p>
-          <h2>Um começo simples para uma experiência mais acessível.</h2>
+          <p className="eyebrow">Como funciona</p>
+          <h2>Trilhas guiadas com visão computacional direto no navegador.</h2>
         </div>
         <div className="feature-grid">
           <article>
             <span>01</span>
             <h3>Aprender</h3>
-            <p>Conteúdos e trilhas pensadas para diferentes ritmos de aprendizagem.</p>
+            <p>Módulos progressivos de datilologia, números e vocabulário com guia visual dedo a dedo.</p>
           </article>
           <article>
             <span>02</span>
-            <h3>Praticar</h3>
-            <p>Interações para transformar conhecimento em comunicação cotidiana.</p>
+            <h3>Praticar na webcam</h3>
+            <p>MediaPipe HandLandmarker acompanha os 21 pontos da sua mão em tempo real, com privacidade local.</p>
           </article>
           <article>
             <span>03</span>
-            <h3>Conectar</h3>
-            <p>Uma comunidade que valoriza presença, clareza e acessibilidade.</p>
+            <h3>Evoluir</h3>
+            <p>Acumule XP, mantenha sua sequência diária e acompanhe os sinais dominados em cada lição.</p>
           </article>
         </div>
       </section>
