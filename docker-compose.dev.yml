@@ -1,7 +1,7 @@
 services:
   mongodb_dev:
     image: mongo:7.0
-    container_name: sinalando_mongodb_dev
+    container_name: librando_mongodb_dev
     ports:
       - "${MONGODB_DEV_PORT}:27017"
     volumes:
@@ -13,13 +13,13 @@ services:
       retries: 5
     restart: unless-stopped
     networks:
-      - sinalando_dev_network
+      - librando_dev_network
 
   backend_dev:
     build:
       context: ./backend
       dockerfile: Dockerfile.dev
-    container_name: sinalando_backend_dev
+    container_name: librando_backend_dev
     working_dir: /app
     ports:
       - "${BACKEND_DEV_PORT}:${BACKEND_DEV_INTERNAL_PORT}"
@@ -41,11 +41,11 @@ services:
         condition: service_healthy
     restart: unless-stopped
     networks:
-      - sinalando_dev_network
+      - librando_dev_network
 
   frontend_dev:
     image: node:22-alpine
-    container_name: sinalando_frontend_dev
+    container_name: librando_frontend_dev
     working_dir: /app
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port ${FRONTEND_DEV_INTERNAL_PORT}"
     ports:
@@ -63,7 +63,7 @@ services:
     stdin_open: true
     tty: true
     networks:
-      - sinalando_dev_network
+      - librando_dev_network
 
 volumes:
   mongodb_data_dev:
@@ -72,5 +72,5 @@ volumes:
   frontend_node_modules_dev:
 
 networks:
-  sinalando_dev_network:
+  librando_dev_network:
     driver: bridge

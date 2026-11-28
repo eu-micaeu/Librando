@@ -100,7 +100,7 @@ func main() {
 	router.GET("/api/learning/progress", app.getProgress)
 	router.POST("/api/learning/lessons/:lessonId/complete", app.completeLesson)
 
-	log.Printf("Sinalando API listening on :%s", port)
+	log.Printf("Librando API listening on :%s", port)
 	if err := http.ListenAndServe(":"+port, router); err != nil {
 		log.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func (app *application) me(c *gin.Context) {
 
 func (app *application) logout(c *gin.Context) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     "sinalando_token",
+		Name:     "librando_token",
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
@@ -244,7 +244,7 @@ func (app *application) createToken(account user) (string, error) {
 
 func (app *application) setAuthCookie(c *gin.Context, token string) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     "sinalando_token",
+		Name:     "librando_token",
 		Value:    token,
 		Path:     "/",
 		MaxAge:   int(app.jwtExpiration.Seconds()),
@@ -255,7 +255,7 @@ func (app *application) setAuthCookie(c *gin.Context, token string) {
 }
 
 func (app *application) tokenClaims(c *gin.Context) (*tokenClaims, bool) {
-	cookie, err := c.Request.Cookie("sinalando_token")
+	cookie, err := c.Request.Cookie("librando_token")
 	if err != nil || cookie.Value == "" {
 		return nil, false
 	}

@@ -133,9 +133,9 @@ function App() {
       {toast && <div className="toast" role="status">{toast}</div>}
       <section className="hero">
         <div className="hero-copy">
-          <div className="brand-mark" aria-hidden="true">S</div>
+          <div className="brand-mark" aria-hidden="true">L</div>
           <p className="eyebrow">Plataforma de acessibilidade</p>
-          <h1>Sinalando</h1>
+          <h1>Librando</h1>
           <p className="intro">
             Comunicação que aproxima. Um espaço para aprender, praticar Libras pela webcam e evoluir no seu ritmo.
           </p>

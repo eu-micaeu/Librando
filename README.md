@@ -1,6 +1,6 @@
-# Sinalando
+# Librando
 
-Plataforma de ensino interativo de Libras pela webcam (`https://sinalando.com.br`), com React + TypeScript + MediaPipe no frontend, Go + Gin no backend e MongoDB como banco de dados.
+Plataforma de ensino interativo de Libras pela webcam (`https://librando.com.br`), com React + TypeScript + MediaPipe no frontend, Go + Gin no backend e MongoDB como banco de dados.
 
 ## Stack
 
@@ -24,13 +24,13 @@ Para encerrar o ambiente de desenvolvimento:
 docker compose -f docker-compose.dev.yml down
 ```
 
-## Executar em produção (`https://sinalando.com.br`)
+## Executar em produção (`https://librando.com.br`)
 
 ```bash
 docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-O frontend de produção fica em `http://localhost:5174` (para servir atrás de proxy HTTPS em `https://sinalando.com.br`) e a API em `http://localhost:8081/api/health`. O Compose constrói e mantém as imagens `sinalando-frontend:prod` e `sinalando-backend:prod`.
+O frontend de produção fica em `http://localhost:5174` (para servir atrás de proxy HTTPS em `https://librando.com.br`) e a API em `http://localhost:8081/api/health`. O Compose constrói e mantém as imagens `librando-frontend:prod` e `librando-backend:prod`.
 
 Para encerrar a produção:
 
@@ -42,7 +42,7 @@ Os dados ficam em volumes separados por ambiente. Para removê-los também, use 
 
 ## Sessão do usuário e progresso
 
-O login cria um JWT assinado com `JWT_SECRET` e o envia em um cookie `HttpOnly` chamado `sinalando_token`. O frontend não acessa o token diretamente: ele consulta a sessão em `GET /api/auth/me` e redireciona usuários autenticados para `/home`.
+O login cria um JWT assinado com `JWT_SECRET` e o envia em um cookie `HttpOnly` chamado `librando_token`. O frontend não acessa o token diretamente: ele consulta a sessão em `GET /api/auth/me` e redireciona usuários autenticados para `/home`.
 
 Rotas principais:
 
@@ -71,4 +71,4 @@ npm install
 npm run dev
 ```
 
-Ao rodar fora do Compose, ajuste `MONGO_URI` para `mongodb://localhost:27017/sinalando`.
+Ao rodar fora do Compose, ajuste `MONGO_URI` para `mongodb://localhost:27017/librando`.

@@ -2,8 +2,8 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "go build -o ./tmp/sinalando-backend ./cmd/api"
-  bin = "./tmp/sinalando-backend"
+  cmd = "go build -o ./tmp/librando-backend ./cmd/api"
+  bin = "./tmp/librando-backend"
   include_ext = ["go"]
   exclude_dir = ["tmp", "vendor"]
   delay = 500

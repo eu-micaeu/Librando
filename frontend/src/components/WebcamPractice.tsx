@@ -371,7 +371,7 @@ export function WebcamPractice(props: WebcamPracticeProps) {
         <p className="eyebrow">Prática concluída</p>
         <h2>{lesson.title}</h2>
         <p className="summary-lead">
-          Excelente sessão! Seu desempenho já foi registrado na trilha do Sinalando.
+          Excelente sessão! Seu desempenho já foi registrado na trilha do Librando.
         </p>
 
         <div className="summary-metrics">
