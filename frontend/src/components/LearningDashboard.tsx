@@ -37,9 +37,9 @@ export function LearningDashboard({
     <main className="home-page">
       <header className="home-header">
         <div className="home-brand">
-          <div className="brand-mark brand-mark-dark" aria-hidden="true">L</div>
+          <div className="brand-mark brand-mark-dark" aria-hidden="true">S</div>
           <div>
-            <strong>LibrasOn</strong>
+            <strong>Sinalando</strong>
             <span>Trilha interativa por webcam</span>
           </div>
         </div>
@@ -83,7 +83,7 @@ export function LearningDashboard({
           <>
             <section className="dashboard-hero">
               <div>
-                <p className="eyebrow">Seu espaço LibrasOn</p>
+                <p className="eyebrow">Seu espaço Sinalando</p>
                 <h1>Olá, {user?.name}.</h1>
                 <p className="dashboard-lead">
                   Pratique sinais em Libras usando a sua webcam com reconhecimento local via{' '}

@@ -1,4 +1,4 @@
-module librason/backend
+module sinalando/backend
 
 go 1.25.0
 
