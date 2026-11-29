@@ -17,25 +17,22 @@ import (
 type catalogLessonMeta struct {
 	LessonID string
 	ModuleID string
-	XPReward int
 	Active   bool
 }
 
 var lessonCatalog = map[string]catalogLessonMeta{
-	"m1-vogais":              {LessonID: "m1-vogais", ModuleID: "m1-alfabeto", XPReward: 50, Active: true},
-	"m1-consoantes-base":     {LessonID: "m1-consoantes-base", ModuleID: "m1-alfabeto", XPReward: 70, Active: true},
-	"m1-consoantes-proximas": {LessonID: "m1-consoantes-proximas", ModuleID: "m1-alfabeto", XPReward: 90, Active: true},
-	"m1-soletracao":          {LessonID: "m1-soletracao", ModuleID: "m1-alfabeto", XPReward: 100, Active: true},
-	"m2-numeros-0-5":         {LessonID: "m2-numeros-0-5", ModuleID: "m2-numeros", XPReward: 60, Active: true},
-	"m2-numeros-6-9":         {LessonID: "m2-numeros-6-9", ModuleID: "m2-numeros", XPReward: 75, Active: true},
-	"m2-desafio-numeros":     {LessonID: "m2-desafio-numeros", ModuleID: "m2-numeros", XPReward: 85, Active: true},
-	"m3-letras-dinamicas":    {LessonID: "m3-letras-dinamicas", ModuleID: "m3-movimento", XPReward: 100, Active: false},
-	"m3-cumprimentos":        {LessonID: "m3-cumprimentos", ModuleID: "m3-movimento", XPReward: 100, Active: false},
-	"m4-familia":             {LessonID: "m4-familia", ModuleID: "m4-cotidiano", XPReward: 110, Active: false},
-	"m4-rotina":              {LessonID: "m4-rotina", ModuleID: "m4-cotidiano", XPReward: 120, Active: false},
+	"m1-vogais":              {LessonID: "m1-vogais", ModuleID: "m1-alfabeto", Active: true},
+	"m1-consoantes-base":     {LessonID: "m1-consoantes-base", ModuleID: "m1-alfabeto", Active: true},
+	"m1-consoantes-proximas": {LessonID: "m1-consoantes-proximas", ModuleID: "m1-alfabeto", Active: true},
+	"m1-soletracao":          {LessonID: "m1-soletracao", ModuleID: "m1-alfabeto", Active: true},
+	"m2-numeros-0-5":         {LessonID: "m2-numeros-0-5", ModuleID: "m2-numeros", Active: true},
+	"m2-numeros-6-9":         {LessonID: "m2-numeros-6-9", ModuleID: "m2-numeros", Active: true},
+	"m2-desafio-numeros":     {LessonID: "m2-desafio-numeros", ModuleID: "m2-numeros", Active: true},
+	"m3-letras-dinamicas":    {LessonID: "m3-letras-dinamicas", ModuleID: "m3-movimento", Active: false},
+	"m3-cumprimentos":        {LessonID: "m3-cumprimentos", ModuleID: "m3-movimento", Active: false},
+	"m4-familia":             {LessonID: "m4-familia", ModuleID: "m4-cotidiano", Active: false},
+	"m4-rotina":              {LessonID: "m4-rotina", ModuleID: "m4-cotidiano", Active: false},
 }
-
-const replayBonusXP = 15
 
 type lessonProgress struct {
 	LessonID        string    `bson:"lesson_id" json:"lessonId"`
@@ -44,7 +41,6 @@ type lessonProgress struct {
 	BestAccuracy    int       `bson:"best_accuracy" json:"bestAccuracy"`
 	Attempts        int       `bson:"attempts" json:"attempts"`
 	MasteredSigns   []string  `bson:"mastered_signs" json:"masteredSigns"`
-	XP              int       `bson:"xp" json:"xp"`
 	LastPracticedAt time.Time `bson:"last_practiced_at" json:"lastPracticedAt"`
 }
 
@@ -54,14 +50,12 @@ type practiceAttempt struct {
 	Accuracy    int       `bson:"accuracy" json:"accuracy"`
 	DurationSec int       `bson:"duration_sec" json:"durationSec"`
 	SignsPassed []string  `bson:"signs_passed" json:"signsPassed"`
-	XPEarned    int       `bson:"xp_earned" json:"xpEarned"`
 	CompletedAt time.Time `bson:"completed_at" json:"completedAt"`
 }
 
 type userProgressDoc struct {
 	ID             primitive.ObjectID        `bson:"_id,omitempty" json:"-"`
 	UserID         string                    `bson:"user_id" json:"userId"`
-	TotalXP        int                       `bson:"total_xp" json:"totalXp"`
 	StreakDays     int                       `bson:"streak_days" json:"streakDays"`
 	LastActiveDate string                    `bson:"last_active_date" json:"lastActiveDate"`
 	Lessons        map[string]lessonProgress `bson:"lessons" json:"lessons"`
@@ -76,8 +70,6 @@ type completeLessonRequest struct {
 }
 
 type progressSummaryResponse struct {
-	TotalXP            int                       `json:"totalXp"`
-	Level              int                       `json:"level"`
 	StreakDays         int                       `json:"streakDays"`
 	CompletedCount     int                       `json:"completedCount"`
 	ActiveLessonsTotal int                       `json:"activeLessonsTotal"`
@@ -94,13 +86,6 @@ func activeLessonsCount() int {
 		}
 	}
 	return total
-}
-
-func calculateLevel(totalXP int) int {
-	if totalXP <= 0 {
-		return 1
-	}
-	return (totalXP / 120) + 1
 }
 
 func computeNextStreak(lastActiveDate string, currentStreak int, now time.Time) (int, string) {
@@ -160,8 +145,6 @@ func buildProgressSummary(doc userProgressDoc) progressSummaryResponse {
 	}
 
 	return progressSummaryResponse{
-		TotalXP:            doc.TotalXP,
-		Level:              calculateLevel(doc.TotalXP),
 		StreakDays:         doc.StreakDays,
 		CompletedCount:     completedCount,
 		ActiveLessonsTotal: activeLessonsCount(),
@@ -171,7 +154,7 @@ func buildProgressSummary(doc userProgressDoc) progressSummaryResponse {
 	}
 }
 
-func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req completeLessonRequest, now time.Time) int {
+func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req completeLessonRequest, now time.Time) {
 	if doc.Lessons == nil {
 		doc.Lessons = map[string]lessonProgress{}
 	}
@@ -188,12 +171,7 @@ func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req com
 		durationSec = 0
 	}
 
-	prev, exists := doc.Lessons[meta.LessonID]
-	xpEarned := meta.XPReward
-	if exists && prev.Completed {
-		xpEarned = replayBonusXP
-	}
-
+	prev := doc.Lessons[meta.LessonID]
 	mergedSigns := mergeUniqueStrings(prev.MasteredSigns, req.SignsPassed)
 	bestAccuracy := prev.BestAccuracy
 	if accuracy > bestAccuracy {
@@ -207,11 +185,9 @@ func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req com
 		BestAccuracy:    bestAccuracy,
 		Attempts:        prev.Attempts + 1,
 		MasteredSigns:   mergedSigns,
-		XP:              prev.XP + xpEarned,
 		LastPracticedAt: now.UTC(),
 	}
 
-	doc.TotalXP += xpEarned
 	doc.StreakDays, doc.LastActiveDate = computeNextStreak(doc.LastActiveDate, doc.StreakDays, now)
 	doc.UpdatedAt = now.UTC()
 
@@ -221,15 +197,12 @@ func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req com
 		Accuracy:    accuracy,
 		DurationSec: durationSec,
 		SignsPassed: mergeUniqueStrings(nil, req.SignsPassed),
-		XPEarned:    xpEarned,
 		CompletedAt: now.UTC(),
 	}
 	doc.RecentAttempts = append([]practiceAttempt{attempt}, doc.RecentAttempts...)
 	if len(doc.RecentAttempts) > 15 {
 		doc.RecentAttempts = doc.RecentAttempts[:15]
 	}
-
-	return xpEarned
 }
 
 func (app *application) loadUserProgress(ctx context.Context, userID string) (userProgressDoc, error) {
@@ -304,14 +277,13 @@ func (app *application) completeLesson(c *gin.Context) {
 	}
 
 	now := time.Now().UTC()
-	xpEarned := applyLessonCompletion(&doc, meta, req, now)
+	applyLessonCompletion(&doc, meta, req, now)
 
 	collection := app.database.Collection("user_progress")
 	opts := options.Update().SetUpsert(true)
 	update := bson.M{
 		"$set": bson.M{
 			"user_id":          claims.Subject,
-			"total_xp":         doc.TotalXP,
 			"streak_days":      doc.StreakDays,
 			"last_active_date": doc.LastActiveDate,
 			"lessons":          doc.Lessons,
@@ -325,7 +297,6 @@ func (app *application) completeLesson(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"xpEarned": xpEarned,
 		"progress": buildProgressSummary(doc),
 	})
 }

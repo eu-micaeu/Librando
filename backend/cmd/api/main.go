@@ -31,14 +31,47 @@ type user struct {
 	ID           primitive.ObjectID `bson:"_id,omitempty" json:"id"`
 	Name         string             `bson:"name" json:"name"`
 	Email        string             `bson:"email" json:"email"`
+	AvatarURL    string             `bson:"avatar_url,omitempty" json:"avatarUrl"`
 	PasswordHash string             `bson:"password_hash" json:"-"`
-	CreatedAt    time.Time          `bson:"created_at" json:"created_at"`
+	CreatedAt    time.Time          `bson:"created_at" json:"createdAt"`
 }
 
 type authRequest struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+type updateProfileRequest struct {
+	AvatarURL string `json:"avatarUrl"`
+}
+
+type deleteAccountRequest struct {
+	Password string `json:"password"`
+}
+
+const maxAvatarDataURLLength = 512 * 1024
+
+func isValidAvatarURL(value string) bool {
+	if value == "" {
+		return true
+	}
+	if len(value) > maxAvatarDataURLLength {
+		return false
+	}
+	return strings.HasPrefix(value, "data:image/jpeg;base64,") ||
+		strings.HasPrefix(value, "data:image/png;base64,") ||
+		strings.HasPrefix(value, "data:image/webp;base64,")
+}
+
+func serializeUser(account user) gin.H {
+	return gin.H{
+		"id":        account.ID.Hex(),
+		"name":      account.Name,
+		"email":     account.Email,
+		"avatarUrl": account.AvatarURL,
+		"createdAt": account.CreatedAt,
+	}
 }
 
 func main() {
@@ -96,6 +129,8 @@ func main() {
 	router.POST("/api/auth/register", app.register)
 	router.POST("/api/auth/login", app.login)
 	router.GET("/api/auth/me", app.me)
+	router.PUT("/api/auth/profile", app.updateProfile)
+	router.DELETE("/api/auth/me", app.deleteAccount)
 	router.POST("/api/auth/logout", app.logout)
 	router.GET("/api/learning/progress", app.getProgress)
 	router.POST("/api/learning/lessons/:lessonId/complete", app.completeLesson)
@@ -163,7 +198,7 @@ func (app *application) register(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, gin.H{"user": gin.H{"id": created.ID.Hex(), "name": created.Name, "email": created.Email}})
+	c.JSON(http.StatusCreated, gin.H{"user": serializeUser(created)})
 }
 
 func (app *application) login(c *gin.Context) {
@@ -191,7 +226,7 @@ func (app *application) login(c *gin.Context) {
 	}
 	app.setAuthCookie(c, token)
 
-	c.JSON(http.StatusOK, gin.H{"user": gin.H{"id": stored.ID.Hex(), "name": stored.Name, "email": stored.Email}})
+	c.JSON(http.StatusOK, gin.H{"user": serializeUser(stored)})
 }
 
 func (app *application) me(c *gin.Context) {
@@ -201,14 +236,137 @@ func (app *application) me(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"user": gin.H{
-		"id":    claims.Subject,
-		"name":  claims.Name,
-		"email": claims.Email,
-	}})
+	objectID, err := primitive.ObjectIDFromHex(claims.Subject)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sessão inválida"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+
+	var stored user
+	if err := app.database.Collection("users").FindOne(ctx, bson.M{"_id": objectID}).Decode(&stored); err != nil {
+		if err == mongo.ErrNoDocuments {
+			app.clearAuthCookie(c)
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "usuário não encontrado"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "não foi possível carregar seus dados"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"user": serializeUser(stored)})
+}
+
+func (app *application) updateProfile(c *gin.Context) {
+	claims, ok := app.tokenClaims(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sessão não encontrada"})
+		return
+	}
+
+	objectID, err := primitive.ObjectIDFromHex(claims.Subject)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sessão inválida"})
+		return
+	}
+
+	var request updateProfileRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "dados inválidos"})
+		return
+	}
+
+	request.AvatarURL = strings.TrimSpace(request.AvatarURL)
+	if !isValidAvatarURL(request.AvatarURL) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "imagem inválida. Use PNG, JPG ou WEBP de até 512 KB"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+
+	collection := app.database.Collection("users")
+	opts := options.FindOneAndUpdate().SetReturnDocument(options.After)
+	var updated user
+	err = collection.FindOneAndUpdate(
+		ctx,
+		bson.M{"_id": objectID},
+		bson.M{"$set": bson.M{"avatar_url": request.AvatarURL}},
+		opts,
+	).Decode(&updated)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			c.JSON(http.StatusNotFound, gin.H{"error": "usuário não encontrado"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "não foi possível atualizar a foto de perfil"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"user": serializeUser(updated)})
+}
+
+func (app *application) deleteAccount(c *gin.Context) {
+	claims, ok := app.tokenClaims(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sessão não encontrada"})
+		return
+	}
+
+	objectID, err := primitive.ObjectIDFromHex(claims.Subject)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "sessão inválida"})
+		return
+	}
+
+	var request deleteAccountRequest
+	if err := c.ShouldBindJSON(&request); err != nil || request.Password == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "informe sua senha para confirmar a exclusão"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+
+	usersCol := app.database.Collection("users")
+	var stored user
+	if err := usersCol.FindOne(ctx, bson.M{"_id": objectID}).Decode(&stored); err != nil {
+		if err == mongo.ErrNoDocuments {
+			app.clearAuthCookie(c)
+			c.JSON(http.StatusNotFound, gin.H{"error": "usuário não encontrado"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "não foi possível verificar sua conta"})
+		return
+	}
+
+	if bcrypt.CompareHashAndPassword([]byte(stored.PasswordHash), []byte(request.Password)) != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "senha incorreta"})
+		return
+	}
+
+	if _, err := app.database.Collection("user_progress").DeleteMany(ctx, bson.M{"user_id": claims.Subject}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "não foi possível remover seu progresso"})
+		return
+	}
+
+	if _, err := usersCol.DeleteOne(ctx, bson.M{"_id": objectID}); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "não foi possível deletar sua conta"})
+		return
+	}
+
+	app.clearAuthCookie(c)
+	c.Status(http.StatusNoContent)
 }
 
 func (app *application) logout(c *gin.Context) {
+	app.clearAuthCookie(c)
+	c.Status(http.StatusNoContent)
+}
+
+func (app *application) clearAuthCookie(c *gin.Context) {
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     "librando_token",
 		Value:    "",
@@ -218,7 +376,6 @@ func (app *application) logout(c *gin.Context) {
 		Secure:   app.cookieSecure,
 		SameSite: http.SameSiteLaxMode,
 	})
-	c.Status(http.StatusNoContent)
 }
 
 type tokenClaims struct {

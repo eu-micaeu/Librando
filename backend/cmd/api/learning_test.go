@@ -1,9 +1,35 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestIsValidAvatarURL(t *testing.T) {
+	if !isValidAvatarURL("") {
+		t.Fatal("expected empty avatar URL to be valid (photo removal)")
+	}
+	if !isValidAvatarURL("data:image/jpeg;base64,/9j/4AAQSkZJRg==") {
+		t.Fatal("expected JPEG data URL to be valid")
+	}
+	if !isValidAvatarURL("data:image/png;base64,iVBORw0KGgo=") {
+		t.Fatal("expected PNG data URL to be valid")
+	}
+	if !isValidAvatarURL("data:image/webp;base64,UklGRg==") {
+		t.Fatal("expected WebP data URL to be valid")
+	}
+	if isValidAvatarURL("data:image/svg+xml;base64,PHN2Zz4=") {
+		t.Fatal("expected SVG data URL to be rejected")
+	}
+	if isValidAvatarURL("https://example.com/avatar.png") {
+		t.Fatal("expected external URL to be rejected")
+	}
+	oversized := "data:image/jpeg;base64," + strings.Repeat("A", maxAvatarDataURLLength)
+	if isValidAvatarURL(oversized) {
+		t.Fatal("expected oversized avatar data URL to be rejected")
+	}
+}
 
 func TestComputeNextStreak(t *testing.T) {
 	day1 := time.Date(2026, 11, 28, 15, 0, 0, 0, time.UTC)
@@ -36,28 +62,21 @@ func TestApplyLessonCompletion(t *testing.T) {
 	meta := lessonCatalog["m1-vogais"]
 	now := time.Date(2026, 11, 28, 18, 0, 0, 0, time.UTC)
 
-	earned := applyLessonCompletion(&doc, meta, completeLessonRequest{
+	applyLessonCompletion(&doc, meta, completeLessonRequest{
 		Accuracy:    88,
 		DurationSec: 42,
 		SignsPassed: []string{"a", "E", "I", "O", "U"},
 	}, now)
 
-	if earned != meta.XPReward {
-		t.Fatalf("expected first completion XP %d, got %d", meta.XPReward, earned)
-	}
-	if doc.TotalXP != 50 || doc.StreakDays != 1 {
-		t.Fatalf("unexpected totals: xp=%d streak=%d", doc.TotalXP, doc.StreakDays)
+	if doc.StreakDays != 1 {
+		t.Fatalf("expected streak 1, got %d", doc.StreakDays)
 	}
 
-	replayEarned := applyLessonCompletion(&doc, meta, completeLessonRequest{
+	applyLessonCompletion(&doc, meta, completeLessonRequest{
 		Accuracy:    96,
 		DurationSec: 30,
 		SignsPassed: []string{"A", "E", "I", "O", "U"},
 	}, now.Add(time.Hour))
-
-	if replayEarned != replayBonusXP {
-		t.Fatalf("expected replay bonus XP %d, got %d", replayBonusXP, replayEarned)
-	}
 
 	summary := buildProgressSummary(doc)
 	if summary.CompletedCount != 1 {

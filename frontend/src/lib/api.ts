@@ -2,6 +2,8 @@ export type User = {
   id: string
   name: string
   email: string
+  avatarUrl?: string
+  createdAt?: string
 }
 
 export type LessonProgress = {
@@ -11,7 +13,6 @@ export type LessonProgress = {
   bestAccuracy: number
   attempts: number
   masteredSigns: string[]
-  xp: number
   lastPracticedAt: string
 }
 
@@ -21,13 +22,10 @@ export type PracticeAttempt = {
   accuracy: number
   durationSec: number
   signsPassed: string[]
-  xpEarned: number
   completedAt: string
 }
 
 export type ProgressSummary = {
-  totalXp: number
-  level: number
   streakDays: number
   completedCount: number
   activeLessonsTotal: number
@@ -52,7 +50,7 @@ export async function fetchProgress(): Promise<ProgressSummary> {
 export async function submitLessonCompletion(
   lessonId: string,
   payload: { accuracy: number; durationSec: number; signsPassed: string[] },
-): Promise<{ xpEarned: number; progress: ProgressSummary }> {
+): Promise<ProgressSummary> {
   const response = await fetch(`${apiUrl}/learning/lessons/${encodeURIComponent(lessonId)}/complete`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -63,8 +61,32 @@ export async function submitLessonCompletion(
   if (!response.ok) {
     throw new Error(data.error ?? 'Não foi possível salvar a lição.')
   }
-  return {
-    xpEarned: data.xpEarned as number,
-    progress: data.progress as ProgressSummary,
+  return data.progress as ProgressSummary
+}
+
+export async function updateProfileAvatar(avatarUrl: string): Promise<User> {
+  const response = await fetch(`${apiUrl}/auth/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ avatarUrl }),
+  })
+  const data = await response.json()
+  if (!response.ok) {
+    throw new Error(data.error ?? 'Não foi possível atualizar a foto de perfil.')
+  }
+  return data.user as User
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  const response = await fetch(`${apiUrl}/auth/me`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ password }),
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.error ?? 'Não foi possível deletar sua conta.')
   }
 }

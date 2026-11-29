@@ -20,7 +20,6 @@ export type LessonDefinition = {
   order: number
   title: string
   subtitle: string
-  xpReward: number
   estimatedMinutes: number
   mode: LessonMode
   signs: string[]
@@ -335,7 +334,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 1,
         title: 'Vogais em Libras',
         subtitle: 'A, E, I, O, U — base para soletração',
-        xpReward: 50,
         estimatedMinutes: 3,
         mode: 'signs',
         signs: ['A', 'E', 'I', 'O', 'U'],
@@ -347,7 +345,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 2,
         title: 'Primeiras Consoantes',
         subtitle: 'B, C, D, F, L, V, W — contraste de abertura e dedos',
-        xpReward: 70,
         estimatedMinutes: 5,
         mode: 'signs',
         signs: ['B', 'C', 'D', 'F', 'L', 'V', 'W'],
@@ -359,7 +356,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 3,
         title: 'Configurações Próximas',
         subtitle: 'G, M, N, P, Q, R, S, T, Y — orientação e precisão',
-        xpReward: 90,
         estimatedMinutes: 6,
         mode: 'signs',
         signs: ['G', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'Y'],
@@ -371,7 +367,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 4,
         title: 'Desafio de Soletração',
         subtitle: 'Soletre palavras completas em sequência na webcam',
-        xpReward: 100,
         estimatedMinutes: 5,
         mode: 'spelling',
         signs: ['O', 'L', 'A', 'S', 'U', 'V', 'I', 'D', 'M', 'R'],
@@ -394,7 +389,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 1,
         title: 'Números de 0 a 5',
         subtitle: 'Quantidades fundamentais com uma mão',
-        xpReward: 60,
         estimatedMinutes: 3,
         mode: 'signs',
         signs: ['0', '1', '2', '3', '4', '5'],
@@ -406,7 +400,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 2,
         title: 'Números de 6 a 9',
         subtitle: 'Configurações numéricas características da Libras',
-        xpReward: 75,
         estimatedMinutes: 4,
         mode: 'signs',
         signs: ['6', '7', '8', '9'],
@@ -418,7 +411,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 3,
         title: 'Sequência Numérica',
         subtitle: 'Combine números de 0 a 9 em ritmo fluido',
-        xpReward: 85,
         estimatedMinutes: 4,
         mode: 'signs',
         signs: ['2', '0', '5', '7', '4', '9', '1', '6'],
@@ -440,7 +432,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 1,
         title: 'Letras com Movimento',
         subtitle: 'H, J, K, X, Z — rastreamento de trajetória',
-        xpReward: 100,
         estimatedMinutes: 6,
         mode: 'signs',
         signs: [],
@@ -452,7 +443,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 2,
         title: 'Cumprimentos Essenciais',
         subtitle: 'Oi, Tudo bem, Obrigado, Por favor e Tchau',
-        xpReward: 100,
         estimatedMinutes: 6,
         mode: 'signs',
         signs: [],
@@ -474,7 +464,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 1,
         title: 'Família e Apresentações',
         subtitle: 'Pai, mãe, amigo, nome e idade',
-        xpReward: 110,
         estimatedMinutes: 7,
         mode: 'signs',
         signs: [],
@@ -486,7 +475,6 @@ export const LEARNING_MODULES: ModuleDefinition[] = [
         order: 2,
         title: 'Rotina e Perguntas',
         subtitle: 'Onde, quando, ajudar, aprender e trabalhar',
-        xpReward: 120,
         estimatedMinutes: 8,
         mode: 'signs',
         signs: [],

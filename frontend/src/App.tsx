@@ -13,6 +13,7 @@ function App() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [user, setUser] = useState<User | null>(null)
   const [progress, setProgress] = useState<ProgressSummary | null>(null)
   const [isLoadingProgress, setIsLoadingProgress] = useState(false)
@@ -74,6 +75,12 @@ function App() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
+
+    if (mode === 'register' && password !== confirmPassword) {
+      setMessage('As senhas não coincidem.')
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
@@ -86,6 +93,7 @@ function App() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error ?? 'Não foi possível concluir a operação.')
       setPassword('')
+      setConfirmPassword('')
       if (mode === 'login') {
         setUser(data.user)
         showToast('Login realizado com sucesso.')
@@ -118,10 +126,18 @@ function App() {
           user={user}
           progress={progress}
           isLoadingProgress={isLoadingProgress}
-          onProgressUpdated={(updated, xpEarned) => {
+          onProgressUpdated={(updated) => {
             setProgress(updated)
-            showToast(`Lição concluída! +${xpEarned} XP salvos na sua trilha.`)
+            showToast('Lição concluída! Seu progresso foi salvo na trilha.')
           }}
+          onUserUpdated={(updatedUser) => setUser(updatedUser)}
+          onAccountDeleted={() => {
+            setUser(null)
+            setProgress(null)
+            navigate('/')
+            showToast('Sua conta foi excluída permanentemente.')
+          }}
+          onNotify={showToast}
           onLogout={handleLogout}
         />
       </>
@@ -133,7 +149,9 @@ function App() {
       {toast && <div className="toast" role="status">{toast}</div>}
       <section className="hero">
         <div className="hero-copy">
-          <div className="brand-mark" aria-hidden="true">L</div>
+          <div className="brand-mark" aria-hidden="true">
+            <img src="/logo.svg" alt="" className="brand-mark-logo" />
+          </div>
           <p className="eyebrow">Plataforma de acessibilidade</p>
           <h1>Librando</h1>
           <p className="intro">
@@ -161,8 +179,8 @@ function App() {
                 <h2>{mode === 'register' ? 'Comece sua jornada.' : 'Que bom ver você.'}</h2>
               </div>
               <div className="auth-tabs" role="tablist" aria-label="Autenticação">
-                <button className={mode === 'register' ? 'active' : ''} type="button" onClick={() => { setMode('register'); setMessage('') }}>Criar conta</button>
-                <button className={mode === 'login' ? 'active' : ''} type="button" onClick={() => { setMode('login'); setMessage('') }}>Entrar</button>
+                <button className={mode === 'register' ? 'active' : ''} type="button" onClick={() => { setMode('register'); setMessage(''); setConfirmPassword('') }}>Criar conta</button>
+                <button className={mode === 'login' ? 'active' : ''} type="button" onClick={() => { setMode('login'); setMessage(''); setConfirmPassword('') }}>Entrar</button>
               </div>
               <form onSubmit={handleSubmit}>
                 {mode === 'register' && (
@@ -179,6 +197,23 @@ function App() {
                   Senha
                   <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo de 6 caracteres" minLength={6} required />
                 </label>
+                {mode === 'register' && (
+                  <label>
+                    Confirmar senha
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      placeholder="Digite a senha novamente"
+                      minLength={6}
+                      required
+                      aria-invalid={confirmPassword.length > 0 && confirmPassword !== password}
+                    />
+                    {confirmPassword.length > 0 && confirmPassword !== password && (
+                      <span className="field-error">As senhas não coincidem.</span>
+                    )}
+                  </label>
+                )}
                 <button className="primary-button" type="submit" disabled={isSubmitting}>
                   {isSubmitting ? 'Aguarde...' : mode === 'register' ? 'Criar minha conta' : 'Entrar na conta'}
                 </button>
@@ -208,7 +243,7 @@ function App() {
           <article>
             <span>03</span>
             <h3>Evoluir</h3>
-            <p>Acumule XP, mantenha sua sequência diária e acompanhe os sinais dominados em cada lição.</p>
+            <p>Mantenha sua sequência diária, acompanhe sua precisão e veja os sinais dominados em cada lição.</p>
           </article>
         </div>
       </section>

@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { LEARNING_MODULES, findLessonById, type LessonDefinition } from '../data/curriculum'
 import type { ProgressSummary, User } from '../lib/api'
+import { ProfileView, getUserInitials } from './ProfileView'
 import { WebcamPractice } from './WebcamPractice'
 
 type LearningDashboardProps = {
   user: User | null
   progress: ProgressSummary | null
   isLoadingProgress: boolean
-  onProgressUpdated: (progress: ProgressSummary, xpEarned: number) => void
+  onProgressUpdated: (progress: ProgressSummary) => void
+  onUserUpdated: (user: User) => void
+  onAccountDeleted: () => void
+  onNotify: (message: string) => void
   onLogout: () => void
 }
 
@@ -15,18 +19,21 @@ type ActiveView =
   | { kind: 'track' }
   | { kind: 'lesson'; lesson: LessonDefinition }
   | { kind: 'lab' }
+  | { kind: 'profile' }
 
 export function LearningDashboard({
   user,
   progress,
   isLoadingProgress,
   onProgressUpdated,
+  onUserUpdated,
+  onAccountDeleted,
+  onNotify,
   onLogout,
 }: LearningDashboardProps) {
   const [view, setView] = useState<ActiveView>({ kind: 'track' })
 
-  const totalXp = progress?.totalXp ?? 0
-  const level = progress?.level ?? 1
+  const initials = getUserInitials(user?.name)
   const streakDays = progress?.streakDays ?? 0
   const completedCount = progress?.completedCount ?? 0
   const activeLessonsTotal = progress?.activeLessonsTotal ?? 7
@@ -37,7 +44,9 @@ export function LearningDashboard({
     <main className="home-page">
       <header className="home-header">
         <div className="home-brand">
-          <div className="brand-mark brand-mark-dark" aria-hidden="true">L</div>
+          <div className="brand-mark brand-mark-dark" aria-hidden="true">
+            <img src="/logo.svg" alt="" className="brand-mark-logo" />
+          </div>
           <div>
             <strong>Librando</strong>
             <span>Trilha interativa por webcam</span>
@@ -59,6 +68,20 @@ export function LearningDashboard({
           >
             Laboratório Webcam
           </button>
+          <button
+            type="button"
+            className={view.kind === 'profile' ? 'nav-pill nav-profile active' : 'nav-pill nav-profile'}
+            onClick={() => setView({ kind: 'profile' })}
+          >
+            <span className="nav-avatar" aria-hidden="true">
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt="" className="nav-avatar-img" />
+              ) : (
+                initials
+              )}
+            </span>
+            Perfil
+          </button>
           <button className="secondary-button header-logout" type="button" onClick={onLogout}>
             Sair
           </button>
@@ -71,12 +94,23 @@ export function LearningDashboard({
             mode="lesson"
             lesson={view.lesson}
             onBack={() => setView({ kind: 'track' })}
-            onCompleted={(updatedProgress, xpEarned) => onProgressUpdated(updatedProgress, xpEarned)}
+            onCompleted={(updatedProgress) => onProgressUpdated(updatedProgress)}
           />
         )}
 
         {view.kind === 'lab' && (
           <WebcamPractice mode="lab" onBack={() => setView({ kind: 'track' })} />
+        )}
+
+        {view.kind === 'profile' && (
+          <ProfileView
+            user={user}
+            progress={progress}
+            onBack={() => setView({ kind: 'track' })}
+            onUserUpdated={onUserUpdated}
+            onAccountDeleted={onAccountDeleted}
+            onNotify={onNotify}
+          />
         )}
 
         {view.kind === 'track' && (
@@ -92,11 +126,6 @@ export function LearningDashboard({
               </div>
 
               <div className="stats-grid" aria-label="Resumo do seu progresso">
-                <article>
-                  <span>NÍVEL</span>
-                  <strong>{isLoadingProgress ? '—' : level}</strong>
-                  <small>{totalXp} XP acumulados</small>
-                </article>
                 <article>
                   <span>SEQUÊNCIA</span>
                   <strong>{isLoadingProgress ? '—' : `${streakDays}d`}</strong>
@@ -157,7 +186,7 @@ export function LearningDashboard({
                           >
                             <div className="lesson-card-top">
                               <span className="lesson-order">LIÇÃO 0{lesson.order}</span>
-                              <span className="lesson-xp">+{lesson.xpReward} XP</span>
+                              {isDone && <span className="lesson-done-badge">Concluída</span>}
                             </div>
 
                             <h3>{lesson.title}</h3>
@@ -223,8 +252,7 @@ export function LearningDashboard({
                           </span>
                         </div>
                         <div className="history-badges">
-                          <span>{attempt.accuracy}% precisão</span>
-                          <strong>+{attempt.xpEarned} XP</strong>
+                          <strong>{attempt.accuracy}% precisão</strong>
                         </div>
                       </div>
                     )

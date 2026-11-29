@@ -22,7 +22,7 @@ type WebcamPracticeProps =
       mode: 'lesson'
       lesson: LessonDefinition
       onBack: () => void
-      onCompleted: (progress: ProgressSummary, xpEarned: number) => void
+      onCompleted: (progress: ProgressSummary) => void
     }
   | {
       mode: 'lab'
@@ -100,14 +100,12 @@ export function WebcamPractice(props: WebcamPracticeProps) {
     saveError: string
     accuracy: number
     durationSec: number
-    xpEarned: number
   }>({
     done: false,
     saving: false,
     saveError: '',
     accuracy: 0,
     durationSec: 0,
-    xpEarned: 0,
   })
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -139,11 +137,10 @@ export function WebcamPractice(props: WebcamPracticeProps) {
       saveError: '',
       accuracy,
       durationSec,
-      xpEarned: 0,
     })
 
     try {
-      const result = await submitLessonCompletion(lesson.id, {
+      const updatedProgress = await submitLessonCompletion(lesson.id, {
         accuracy,
         durationSec,
         signsPassed: Array.from(new Set(finalPassed)),
@@ -154,9 +151,8 @@ export function WebcamPractice(props: WebcamPracticeProps) {
         saveError: '',
         accuracy,
         durationSec,
-        xpEarned: result.xpEarned,
       })
-      props.onCompleted(result.progress, result.xpEarned)
+      props.onCompleted(updatedProgress)
     } catch (error) {
       setSummaryState({
         done: true,
@@ -164,7 +160,6 @@ export function WebcamPractice(props: WebcamPracticeProps) {
         saveError: error instanceof Error ? error.message : 'Erro ao salvar progresso.',
         accuracy,
         durationSec,
-        xpEarned: 0,
       })
     }
   }
@@ -204,7 +199,6 @@ export function WebcamPractice(props: WebcamPracticeProps) {
       saveError: '',
       accuracy: 0,
       durationSec: 0,
-      xpEarned: 0,
     })
   }
 
@@ -380,10 +374,6 @@ export function WebcamPractice(props: WebcamPracticeProps) {
             <strong>{summaryState.accuracy}%</strong>
           </article>
           <article>
-            <span>XP GANHO</span>
-            <strong>+{summaryState.xpEarned} XP</strong>
-          </article>
-          <article>
             <span>TEMPO</span>
             <strong>{summaryState.durationSec}s</strong>
           </article>
@@ -419,7 +409,7 @@ export function WebcamPractice(props: WebcamPracticeProps) {
 
         <div className="practice-heading">
           <span className="eyebrow">
-            {isLesson && lesson ? `Prática guiada • ${lesson.xpReward} XP` : 'Laboratório livre • MediaPipe 21 landmarks'}
+            {isLesson && lesson ? 'Prática guiada na webcam' : 'Laboratório livre • MediaPipe 21 landmarks'}
           </span>
           <h2>{isLesson && lesson ? lesson.title : 'Detector ao Vivo de Libras'}</h2>
         </div>
