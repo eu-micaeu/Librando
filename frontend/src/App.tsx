@@ -126,9 +126,13 @@ function App() {
           user={user}
           progress={progress}
           isLoadingProgress={isLoadingProgress}
-          onProgressUpdated={(updated) => {
+          onProgressUpdated={(updated, completed) => {
             setProgress(updated)
-            showToast('Lição concluída! Seu progresso foi salvo na trilha.')
+            showToast(
+              completed
+                ? 'Lição concluída e marcada como feita na sua trilha!'
+                : 'Tentativa registrada. Valide pelo menos 60% dos sinais para concluir a lição.',
+            )
           }}
           onUserUpdated={(updatedUser) => setUser(updatedUser)}
           onAccountDeleted={() => {
@@ -243,7 +247,7 @@ function App() {
           <article>
             <span>03</span>
             <h3>Evoluir</h3>
-            <p>Mantenha sua sequência diária, acompanhe sua precisão e veja os sinais dominados em cada lição.</p>
+            <p>Mantenha sua sequência diária, acompanhe sua precisão e veja seu avanço em cada lição.</p>
           </article>
         </div>
       </section>

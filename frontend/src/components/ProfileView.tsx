@@ -78,7 +78,6 @@ export function ProfileView({
   const initials = getUserInitials(user?.name)
   const completedCount = progress?.completedCount ?? 0
   const activeLessonsTotal = progress?.activeLessonsTotal ?? 7
-  const masteredSignsCount = progress?.masteredSignsCount ?? 0
   const streakDays = progress?.streakDays ?? 0
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -204,7 +203,7 @@ export function ProfileView({
             <div>
               <dt>Resumo da trilha</dt>
               <dd>
-                {completedCount}/{activeLessonsTotal} lições • {masteredSignsCount} sinais dominados • {streakDays}d de sequência
+                {completedCount}/{activeLessonsTotal} lições feitas • {streakDays}d de sequência
               </dd>
             </div>
           </dl>

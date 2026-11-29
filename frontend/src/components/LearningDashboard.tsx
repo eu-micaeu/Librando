@@ -8,7 +8,7 @@ type LearningDashboardProps = {
   user: User | null
   progress: ProgressSummary | null
   isLoadingProgress: boolean
-  onProgressUpdated: (progress: ProgressSummary) => void
+  onProgressUpdated: (progress: ProgressSummary, completed: boolean) => void
   onUserUpdated: (user: User) => void
   onAccountDeleted: () => void
   onNotify: (message: string) => void
@@ -37,7 +37,6 @@ export function LearningDashboard({
   const streakDays = progress?.streakDays ?? 0
   const completedCount = progress?.completedCount ?? 0
   const activeLessonsTotal = progress?.activeLessonsTotal ?? 7
-  const masteredSignsCount = progress?.masteredSignsCount ?? 0
   const overallPercent = activeLessonsTotal > 0 ? Math.round((completedCount / activeLessonsTotal) * 100) : 0
 
   return (
@@ -91,10 +90,11 @@ export function LearningDashboard({
       <div className="dashboard-container">
         {view.kind === 'lesson' && (
           <WebcamPractice
+            key={view.lesson.id}
             mode="lesson"
             lesson={view.lesson}
             onBack={() => setView({ kind: 'track' })}
-            onCompleted={(updatedProgress) => onProgressUpdated(updatedProgress)}
+            onCompleted={(updatedProgress, completed) => onProgressUpdated(updatedProgress, completed)}
           />
         )}
 
@@ -132,14 +132,9 @@ export function LearningDashboard({
                   <small>Dias seguidos</small>
                 </article>
                 <article>
-                  <span>TRILHA ATIVA</span>
+                  <span>LIÇÕES FEITAS</span>
                   <strong>{isLoadingProgress ? '—' : `${completedCount}/${activeLessonsTotal}`}</strong>
                   <small>{overallPercent}% concluído</small>
-                </article>
-                <article>
-                  <span>SINAIS DOMINADOS</span>
-                  <strong>{isLoadingProgress ? '—' : masteredSignsCount}</strong>
-                  <small>Validados na webcam</small>
                 </article>
               </div>
             </section>
@@ -176,6 +171,7 @@ export function LearningDashboard({
                       {mod.lessons.map((lesson) => {
                         const saved = progress?.lessons?.[lesson.id]
                         const isDone = Boolean(saved?.completed)
+                        const hasAttempts = Boolean(saved && saved.attempts > 0)
 
                         return (
                           <article
@@ -186,7 +182,19 @@ export function LearningDashboard({
                           >
                             <div className="lesson-card-top">
                               <span className="lesson-order">LIÇÃO 0{lesson.order}</span>
-                              {isDone && <span className="lesson-done-badge">Concluída</span>}
+                              {lesson.available && (
+                                <span
+                                  className={`lesson-status-badge ${
+                                    isDone
+                                      ? 'lesson-status-done'
+                                      : hasAttempts
+                                        ? 'lesson-status-incomplete'
+                                        : 'lesson-status-pending'
+                                  }`}
+                                >
+                                  {isDone ? '✓ Feita' : hasAttempts ? 'Não concluída' : 'Não feita'}
+                                </span>
+                              )}
                             </div>
 
                             <h3>{lesson.title}</h3>
@@ -207,9 +215,13 @@ export function LearningDashboard({
 
                             <div className="lesson-card-footer">
                               <div className="lesson-stats">
-                                {isDone ? (
+                                {isDone && saved ? (
                                   <span>
-                                    ✓ Melhor precisão: <strong>{saved?.bestAccuracy}%</strong>
+                                    ✓ Feita {saved.attempts}x • Melhor precisão: <strong>{saved.bestAccuracy}%</strong>
+                                  </span>
+                                ) : hasAttempts && saved ? (
+                                  <span>
+                                    Tentativas: {saved.attempts} • Melhor precisão: <strong>{saved.bestAccuracy}%</strong>
                                   </span>
                                 ) : (
                                   <span>~{lesson.estimatedMinutes} min na webcam</span>
@@ -222,7 +234,7 @@ export function LearningDashboard({
                                   className={isDone ? 'ghost-button' : 'primary-button'}
                                   onClick={() => setView({ kind: 'lesson', lesson })}
                                 >
-                                  {isDone ? 'Praticar novamente' : 'Iniciar na webcam'}
+                                  {isDone || hasAttempts ? 'Refazer atividade' : 'Iniciar atividade'}
                                 </button>
                               ) : (
                                 <span className="locked-label">Próxima etapa</span>
@@ -252,6 +264,9 @@ export function LearningDashboard({
                           </span>
                         </div>
                         <div className="history-badges">
+                          <span className={attempt.completed === false ? 'history-status-incomplete' : 'history-status-done'}>
+                            {attempt.completed === false ? 'Não concluída' : 'Feita'}
+                          </span>
                           <strong>{attempt.accuracy}% precisão</strong>
                         </div>
                       </div>

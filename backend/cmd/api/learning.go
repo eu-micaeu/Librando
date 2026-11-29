@@ -40,13 +40,15 @@ type lessonProgress struct {
 	Completed       bool      `bson:"completed" json:"completed"`
 	BestAccuracy    int       `bson:"best_accuracy" json:"bestAccuracy"`
 	Attempts        int       `bson:"attempts" json:"attempts"`
-	MasteredSigns   []string  `bson:"mastered_signs" json:"masteredSigns"`
 	LastPracticedAt time.Time `bson:"last_practiced_at" json:"lastPracticedAt"`
 }
+
+const minCompletionAccuracy = 60
 
 type practiceAttempt struct {
 	LessonID    string    `bson:"lesson_id" json:"lessonId"`
 	ModuleID    string    `bson:"module_id" json:"moduleId"`
+	Completed   bool      `bson:"completed" json:"completed"`
 	Accuracy    int       `bson:"accuracy" json:"accuracy"`
 	DurationSec int       `bson:"duration_sec" json:"durationSec"`
 	SignsPassed []string  `bson:"signs_passed" json:"signsPassed"`
@@ -73,7 +75,6 @@ type progressSummaryResponse struct {
 	StreakDays         int                       `json:"streakDays"`
 	CompletedCount     int                       `json:"completedCount"`
 	ActiveLessonsTotal int                       `json:"activeLessonsTotal"`
-	MasteredSignsCount int                       `json:"masteredSignsCount"`
 	Lessons            map[string]lessonProgress `json:"lessons"`
 	RecentAttempts     []practiceAttempt         `json:"recentAttempts"`
 }
@@ -134,13 +135,9 @@ func buildProgressSummary(doc userProgressDoc) progressSummaryResponse {
 	}
 
 	completedCount := 0
-	allSigns := map[string]struct{}{}
 	for _, lp := range doc.Lessons {
-		if lp.Completed {
+		if meta, ok := lessonCatalog[lp.LessonID]; ok && meta.Active && lp.Completed {
 			completedCount++
-		}
-		for _, sign := range lp.MasteredSigns {
-			allSigns[sign] = struct{}{}
 		}
 	}
 
@@ -148,13 +145,12 @@ func buildProgressSummary(doc userProgressDoc) progressSummaryResponse {
 		StreakDays:         doc.StreakDays,
 		CompletedCount:     completedCount,
 		ActiveLessonsTotal: activeLessonsCount(),
-		MasteredSignsCount: len(allSigns),
 		Lessons:            doc.Lessons,
 		RecentAttempts:     doc.RecentAttempts,
 	}
 }
 
-func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req completeLessonRequest, now time.Time) {
+func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req completeLessonRequest, now time.Time) bool {
 	if doc.Lessons == nil {
 		doc.Lessons = map[string]lessonProgress{}
 	}
@@ -171,8 +167,10 @@ func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req com
 		durationSec = 0
 	}
 
+	cleanedSigns := mergeUniqueStrings(nil, req.SignsPassed)
+	passed := accuracy >= minCompletionAccuracy && len(cleanedSigns) > 0
+
 	prev := doc.Lessons[meta.LessonID]
-	mergedSigns := mergeUniqueStrings(prev.MasteredSigns, req.SignsPassed)
 	bestAccuracy := prev.BestAccuracy
 	if accuracy > bestAccuracy {
 		bestAccuracy = accuracy
@@ -181,28 +179,32 @@ func applyLessonCompletion(doc *userProgressDoc, meta catalogLessonMeta, req com
 	doc.Lessons[meta.LessonID] = lessonProgress{
 		LessonID:        meta.LessonID,
 		ModuleID:        meta.ModuleID,
-		Completed:       true,
+		Completed:       prev.Completed || passed,
 		BestAccuracy:    bestAccuracy,
 		Attempts:        prev.Attempts + 1,
-		MasteredSigns:   mergedSigns,
 		LastPracticedAt: now.UTC(),
 	}
 
-	doc.StreakDays, doc.LastActiveDate = computeNextStreak(doc.LastActiveDate, doc.StreakDays, now)
+	if passed {
+		doc.StreakDays, doc.LastActiveDate = computeNextStreak(doc.LastActiveDate, doc.StreakDays, now)
+	}
 	doc.UpdatedAt = now.UTC()
 
 	attempt := practiceAttempt{
 		LessonID:    meta.LessonID,
 		ModuleID:    meta.ModuleID,
+		Completed:   passed,
 		Accuracy:    accuracy,
 		DurationSec: durationSec,
-		SignsPassed: mergeUniqueStrings(nil, req.SignsPassed),
+		SignsPassed: cleanedSigns,
 		CompletedAt: now.UTC(),
 	}
 	doc.RecentAttempts = append([]practiceAttempt{attempt}, doc.RecentAttempts...)
 	if len(doc.RecentAttempts) > 15 {
 		doc.RecentAttempts = doc.RecentAttempts[:15]
 	}
+
+	return passed
 }
 
 func (app *application) loadUserProgress(ctx context.Context, userID string) (userProgressDoc, error) {
@@ -277,7 +279,7 @@ func (app *application) completeLesson(c *gin.Context) {
 	}
 
 	now := time.Now().UTC()
-	applyLessonCompletion(&doc, meta, req, now)
+	completed := applyLessonCompletion(&doc, meta, req, now)
 
 	collection := app.database.Collection("user_progress")
 	opts := options.Update().SetUpsert(true)
@@ -297,6 +299,7 @@ func (app *application) completeLesson(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"progress": buildProgressSummary(doc),
+		"completed": completed,
+		"progress":  buildProgressSummary(doc),
 	})
 }

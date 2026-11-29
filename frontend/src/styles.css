@@ -201,7 +201,7 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; line-height: 1.08; }
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 1px;
   background: rgba(245, 241, 232, .2);
   border: 1px solid rgba(245, 241, 232, .2);
@@ -272,7 +272,26 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; line-height: 1.08; }
 .lesson-card-top { display: flex; justify-content: space-between; align-items: center; font-size: .72rem; font-weight: 700; letter-spacing: .08em; }
 .lesson-order { color: #b05d3b; }
 .lesson-card-locked .lesson-order { color: #e4b363; }
-.lesson-done-badge { color: #5f8d69; }
+.lesson-status-badge {
+  padding: .18rem .55rem;
+  border-radius: 2rem;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.lesson-status-done {
+  color: #1f4d35;
+  background: rgba(95, 141, 105, .2);
+}
+.lesson-status-incomplete {
+  color: #8a3e1f;
+  background: rgba(176, 93, 59, .18);
+}
+.lesson-status-pending {
+  color: #52636a;
+  background: rgba(16, 42, 67, .09);
+}
 .lesson-card h3 { margin: .7rem 0 .35rem; font-size: 1.2rem; }
 .lesson-subtitle { margin: 0; font-size: .88rem; color: #52636a; }
 .lesson-card-locked .lesson-subtitle { color: #b8cfc8; }
@@ -318,6 +337,8 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; line-height: 1.08; }
 .history-row span { font-size: .82rem; color: #b8cfc8; }
 .history-badges { display: flex; align-items: center; gap: 1rem; }
 .history-badges strong { color: #9fd18b; }
+.history-status-done { color: #9fd18b; font-size: .78rem; font-weight: 700; }
+.history-status-incomplete { color: #ed8b73; font-size: .78rem; font-weight: 700; }
 
 /* Webcam Practice */
 .practice-workspace { display: grid; gap: 1.75rem; }
@@ -328,6 +349,7 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; line-height: 1.08; }
   gap: 1.5rem;
   flex-wrap: wrap;
 }
+.practice-topbar-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .practice-heading .eyebrow { margin: 0 0 .25rem; }
 .practice-heading h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); }
 
@@ -648,6 +670,7 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; line-height: 1.08; }
   border: 1px solid rgba(245, 241, 232, .2);
 }
 .practice-summary .eyebrow { margin: 0 0 .5rem; }
+.practice-summary .summary-eyebrow-incomplete { color: #ed8b73; }
 .practice-summary h2 { margin: 0; font-size: clamp(2rem, 4vw, 3rem); }
 .summary-lead { color: #dce8e3; margin: .85rem 0 0; }
 .summary-metrics {

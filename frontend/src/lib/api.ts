@@ -12,13 +12,13 @@ export type LessonProgress = {
   completed: boolean
   bestAccuracy: number
   attempts: number
-  masteredSigns: string[]
   lastPracticedAt: string
 }
 
 export type PracticeAttempt = {
   lessonId: string
   moduleId: string
+  completed?: boolean
   accuracy: number
   durationSec: number
   signsPassed: string[]
@@ -29,7 +29,6 @@ export type ProgressSummary = {
   streakDays: number
   completedCount: number
   activeLessonsTotal: number
-  masteredSignsCount: number
   lessons: Record<string, LessonProgress>
   recentAttempts: PracticeAttempt[]
 }
@@ -50,7 +49,7 @@ export async function fetchProgress(): Promise<ProgressSummary> {
 export async function submitLessonCompletion(
   lessonId: string,
   payload: { accuracy: number; durationSec: number; signsPassed: string[] },
-): Promise<ProgressSummary> {
+): Promise<{ completed: boolean; progress: ProgressSummary }> {
   const response = await fetch(`${apiUrl}/learning/lessons/${encodeURIComponent(lessonId)}/complete`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -61,7 +60,10 @@ export async function submitLessonCompletion(
   if (!response.ok) {
     throw new Error(data.error ?? 'Não foi possível salvar a lição.')
   }
-  return data.progress as ProgressSummary
+  return {
+    completed: Boolean(data.completed),
+    progress: data.progress as ProgressSummary,
+  }
 }
 
 export async function updateProfileAvatar(avatarUrl: string): Promise<User> {

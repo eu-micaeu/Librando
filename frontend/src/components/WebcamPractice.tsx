@@ -22,7 +22,7 @@ type WebcamPracticeProps =
       mode: 'lesson'
       lesson: LessonDefinition
       onBack: () => void
-      onCompleted: (progress: ProgressSummary) => void
+      onCompleted: (progress: ProgressSummary, completed: boolean) => void
     }
   | {
       mode: 'lab'
@@ -96,12 +96,14 @@ export function WebcamPractice(props: WebcamPracticeProps) {
 
   const [summaryState, setSummaryState] = useState<{
     done: boolean
+    completed: boolean
     saving: boolean
     saveError: string
     accuracy: number
     durationSec: number
   }>({
     done: false,
+    completed: false,
     saving: false,
     saveError: '',
     accuracy: 0,
@@ -113,11 +115,17 @@ export function WebcamPractice(props: WebcamPracticeProps) {
   const startedAtRef = useRef<number>(Date.now())
   const holdStartRef = useRef<number | null>(null)
   const stepIndexRef = useRef(stepIndex)
+  const passedSignsRef = useRef<string[]>(passedSigns)
+  const skippedCountRef = useRef(skippedCount)
   const labPoolRef = useRef(labPoolType)
   const summaryDoneRef = useRef(false)
   const celebratingRef = useRef(false)
+  const celebrateTimeoutRef = useRef<number | null>(null)
+  const advanceStepRef = useRef<(passedSignId: string | null) => void>(() => {})
 
   stepIndexRef.current = stepIndex
+  passedSignsRef.current = passedSigns
+  skippedCountRef.current = skippedCount
   labPoolRef.current = labPoolType
   summaryDoneRef.current = summaryState.done
 
@@ -130,9 +138,12 @@ export function WebcamPractice(props: WebcamPracticeProps) {
     const passedTotal = Math.max(0, total - finalSkipped)
     const accuracy = total > 0 ? Math.round((passedTotal / total) * 100) : 100
     const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+    const uniquePassed = Array.from(new Set(finalPassed))
+    const optimisticCompleted = accuracy >= 60 && uniquePassed.length > 0
 
     setSummaryState({
       done: true,
+      completed: optimisticCompleted,
       saving: true,
       saveError: '',
       accuracy,
@@ -140,22 +151,24 @@ export function WebcamPractice(props: WebcamPracticeProps) {
     })
 
     try {
-      const updatedProgress = await submitLessonCompletion(lesson.id, {
+      const result = await submitLessonCompletion(lesson.id, {
         accuracy,
         durationSec,
-        signsPassed: Array.from(new Set(finalPassed)),
+        signsPassed: uniquePassed,
       })
       setSummaryState({
         done: true,
+        completed: result.completed,
         saving: false,
         saveError: '',
         accuracy,
         durationSec,
       })
-      props.onCompleted(updatedProgress)
+      props.onCompleted(result.progress, result.completed)
     } catch (error) {
       setSummaryState({
         done: true,
+        completed: optimisticCompleted,
         saving: false,
         saveError: error instanceof Error ? error.message : 'Erro ao salvar progresso.',
         accuracy,
@@ -165,11 +178,21 @@ export function WebcamPractice(props: WebcamPracticeProps) {
   }
 
   function advanceStep(passedSignId: string | null) {
+    if (celebrateTimeoutRef.current !== null) {
+      window.clearTimeout(celebrateTimeoutRef.current)
+      celebrateTimeoutRef.current = null
+    }
+    celebratingRef.current = false
+    setCelebratingSign(null)
     holdStartRef.current = null
     setHoldProgress(0)
 
-    const nextPassed = passedSignId ? [...passedSigns, passedSignId] : passedSigns
-    const nextSkipped = passedSignId ? skippedCount : skippedCount + 1
+    const currentIdx = stepIndexRef.current
+    const nextPassed = passedSignId ? [...passedSignsRef.current, passedSignId] : passedSignsRef.current
+    const nextSkipped = passedSignId ? skippedCountRef.current : skippedCountRef.current + 1
+
+    passedSignsRef.current = nextPassed
+    skippedCountRef.current = nextSkipped
 
     if (passedSignId) {
       setPassedSigns(nextPassed)
@@ -177,24 +200,37 @@ export function WebcamPractice(props: WebcamPracticeProps) {
       setSkippedCount(nextSkipped)
     }
 
-    if (stepIndex + 1 >= steps.length) {
+    if (currentIdx + 1 >= steps.length) {
       void finalizeLesson(nextPassed, nextSkipped)
     } else {
-      setStepIndex((prev) => prev + 1)
+      const nextIdx = currentIdx + 1
+      stepIndexRef.current = nextIdx
+      setStepIndex(nextIdx)
     }
   }
 
+  advanceStepRef.current = advanceStep
+
   function restartLesson() {
+    if (celebrateTimeoutRef.current !== null) {
+      window.clearTimeout(celebrateTimeoutRef.current)
+      celebrateTimeoutRef.current = null
+    }
     startedAtRef.current = Date.now()
     holdStartRef.current = null
     celebratingRef.current = false
+    stepIndexRef.current = 0
+    passedSignsRef.current = []
+    skippedCountRef.current = 0
     setStepIndex(0)
     setPassedSigns([])
     setSkippedCount(0)
     setHoldProgress(0)
+    setEvaluation(null)
     setCelebratingSign(null)
     setSummaryState({
       done: false,
+      completed: false,
       saving: false,
       saveError: '',
       accuracy: 0,
@@ -203,6 +239,8 @@ export function WebcamPractice(props: WebcamPracticeProps) {
   }
 
   useEffect(() => {
+    if (summaryState.done) return
+
     let active = true
     let stream: MediaStream | null = null
     let rafId = 0
@@ -287,11 +325,12 @@ export function WebcamPractice(props: WebcamPracticeProps) {
                     celebratingRef.current = true
                     setCelebratingSign(targetId)
                     setHoldProgress(100)
-                    window.setTimeout(() => {
+                    celebrateTimeoutRef.current = window.setTimeout(() => {
+                      celebrateTimeoutRef.current = null
                       if (!active) return
                       celebratingRef.current = false
                       setCelebratingSign(null)
-                      advanceStep(targetId)
+                      advanceStepRef.current(targetId)
                     }, 520)
                   } else if (now - lastUiUpdate > 65) {
                     lastUiUpdate = now
@@ -349,23 +388,31 @@ export function WebcamPractice(props: WebcamPracticeProps) {
 
     return () => {
       active = false
+      if (celebrateTimeoutRef.current !== null) {
+        window.clearTimeout(celebrateTimeoutRef.current)
+        celebrateTimeoutRef.current = null
+      }
       if (rafId) window.cancelAnimationFrame(rafId)
       if (stream) {
         stream.getTracks().forEach((track) => track.stop())
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [retryCounter, isLesson, lesson?.id])
+  }, [retryCounter, isLesson, lesson?.id, summaryState.done])
 
   const progressPercent = isLesson && steps.length > 0 ? Math.round((stepIndex / steps.length) * 100) : 0
 
   if (isLesson && summaryState.done && lesson) {
     return (
       <section className="practice-summary">
-        <p className="eyebrow">Prática concluída</p>
+        <p className={`eyebrow ${summaryState.completed ? '' : 'summary-eyebrow-incomplete'}`}>
+          {summaryState.completed ? 'Lição concluída' : 'Lição não concluída'}
+        </p>
         <h2>{lesson.title}</h2>
         <p className="summary-lead">
-          Excelente sessão! Seu desempenho já foi registrado na trilha do Librando.
+          {summaryState.completed
+            ? 'Excelente sessão! Esta atividade foi registrada como feita na sua trilha.'
+            : 'Valide pelo menos 60% dos sinais na webcam para que a lição conte como feita. Você pode refazer a atividade agora mesmo.'}
         </p>
 
         <div className="summary-metrics">
@@ -389,12 +436,25 @@ export function WebcamPractice(props: WebcamPracticeProps) {
         {summaryState.saveError && <p className="form-message">{summaryState.saveError}</p>}
 
         <div className="summary-actions">
-          <button className="primary-button" type="button" onClick={props.onBack}>
-            Voltar para a trilha
-          </button>
-          <button className="ghost-button" type="button" onClick={restartLesson}>
-            Praticar novamente
-          </button>
+          {summaryState.completed ? (
+            <>
+              <button className="primary-button" type="button" onClick={props.onBack}>
+                Voltar para a trilha
+              </button>
+              <button className="ghost-button" type="button" onClick={restartLesson}>
+                Refazer atividade
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="primary-button" type="button" onClick={restartLesson}>
+                Refazer atividade
+              </button>
+              <button className="ghost-button" type="button" onClick={props.onBack}>
+                Voltar para a trilha
+              </button>
+            </>
+          )}
         </div>
       </section>
     )
@@ -403,9 +463,16 @@ export function WebcamPractice(props: WebcamPracticeProps) {
   return (
     <section className="practice-workspace">
       <div className="practice-topbar">
-        <button className="ghost-button" type="button" onClick={props.onBack}>
-          ← Voltar à trilha
-        </button>
+        <div className="practice-topbar-actions">
+          <button className="ghost-button" type="button" onClick={props.onBack}>
+            ← Voltar à trilha
+          </button>
+          {isLesson && (stepIndex > 0 || skippedCount > 0) && (
+            <button className="ghost-button" type="button" onClick={restartLesson}>
+              Refazer
+            </button>
+          )}
+        </div>
 
         <div className="practice-heading">
           <span className="eyebrow">

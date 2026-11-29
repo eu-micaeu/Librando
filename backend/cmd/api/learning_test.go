@@ -62,33 +62,53 @@ func TestApplyLessonCompletion(t *testing.T) {
 	meta := lessonCatalog["m1-vogais"]
 	now := time.Date(2026, 11, 28, 18, 0, 0, 0, time.UTC)
 
-	applyLessonCompletion(&doc, meta, completeLessonRequest{
+	// Skipping everything should NOT mark the lesson as completed
+	passed := applyLessonCompletion(&doc, meta, completeLessonRequest{
+		Accuracy:    0,
+		DurationSec: 12,
+		SignsPassed: []string{},
+	}, now)
+	if passed {
+		t.Fatal("expected 0% skipped attempt not to count as completed")
+	}
+	if doc.Lessons["m1-vogais"].Completed {
+		t.Fatal("expected lesson to remain incomplete after 0% attempt")
+	}
+	if doc.StreakDays != 0 {
+		t.Fatalf("expected streak 0 after incomplete attempt, got %d", doc.StreakDays)
+	}
+
+	// Passing attempt marks lesson as completed
+	passed = applyLessonCompletion(&doc, meta, completeLessonRequest{
 		Accuracy:    88,
 		DurationSec: 42,
 		SignsPassed: []string{"a", "E", "I", "O", "U"},
-	}, now)
-
+	}, now.Add(5*time.Minute))
+	if !passed {
+		t.Fatal("expected 88% attempt to count as completed")
+	}
 	if doc.StreakDays != 1 {
 		t.Fatalf("expected streak 1, got %d", doc.StreakDays)
 	}
 
-	applyLessonCompletion(&doc, meta, completeLessonRequest{
+	// Redoing the activity updates attempts and best accuracy while keeping completed status
+	passed = applyLessonCompletion(&doc, meta, completeLessonRequest{
 		Accuracy:    96,
 		DurationSec: 30,
 		SignsPassed: []string{"A", "E", "I", "O", "U"},
 	}, now.Add(time.Hour))
+	if !passed {
+		t.Fatal("expected redo 96% attempt to count as completed")
+	}
 
 	summary := buildProgressSummary(doc)
 	if summary.CompletedCount != 1 {
 		t.Fatalf("expected 1 completed lesson, got %d", summary.CompletedCount)
 	}
-	if summary.MasteredSignsCount != 5 {
-		t.Fatalf("expected 5 mastered signs, got %d", summary.MasteredSignsCount)
-	}
 	if summary.Lessons["m1-vogais"].BestAccuracy != 96 {
 		t.Fatalf("expected best accuracy 96, got %d", summary.Lessons["m1-vogais"].BestAccuracy)
 	}
-	if summary.Lessons["m1-vogais"].Attempts != 2 {
-		t.Fatalf("expected 2 attempts, got %d", summary.Lessons["m1-vogais"].Attempts)
+	if summary.Lessons["m1-vogais"].Attempts != 3 {
+		t.Fatalf("expected 3 attempts, got %d", summary.Lessons["m1-vogais"].Attempts)
 	}
 }
