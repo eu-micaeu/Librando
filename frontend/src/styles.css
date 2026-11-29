@@ -646,19 +646,6 @@ h1, h2, h3 { font-family: 'Space Grotesk', sans-serif; line-height: 1.08; }
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
 }
-.lab-candidates { display: grid; gap: .55rem; }
-.candidate-row {
-  display: grid;
-  grid-template-columns: 2rem 1fr 3.2rem;
-  align-items: center;
-  gap: .6rem;
-  height: 1.45rem;
-  font-size: .85rem;
-  font-variant-numeric: tabular-nums;
-}
-.candidate-row span { text-align: right; }
-.candidate-bar { height: 8px; background: rgba(245, 241, 232, .14); overflow: hidden; }
-.candidate-bar-fill { height: 100%; background: #e4b363; transition: width .12s linear; }
 .lab-telemetry { display: grid; gap: .5rem; }
 
 /* Practice Summary */

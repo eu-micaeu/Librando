@@ -90,7 +90,7 @@ export function WebcamPractice(props: WebcamPracticeProps) {
   const [holdProgress, setHoldProgress] = useState(0)
   const [handDetected, setHandDetected] = useState(false)
   const [evaluation, setEvaluation] = useState<SignEvaluation | null>(null)
-  const [labMatches, setLabMatches] = useState<ClassificationMatch[]>([])
+  const [labMatch, setLabMatch] = useState<ClassificationMatch | null>(null)
   const [labFingerCurls, setLabFingerCurls] = useState<Record<FingerName, string> | null>(null)
   const [celebratingSign, setCelebratingSign] = useState<string | null>(null)
 
@@ -306,7 +306,7 @@ export function WebcamPractice(props: WebcamPracticeProps) {
                   setHandDetected(false)
                   setHoldProgress(0)
                   setEvaluation(null)
-                  setLabMatches([])
+                  setLabMatch(null)
                   setLabFingerCurls(null)
                 }
               } else if (isLesson && steps[stepIndexRef.current]) {
@@ -350,15 +350,15 @@ export function WebcamPractice(props: WebcamPracticeProps) {
               } else {
                 // Free Lab mode
                 const pool = labPoolRef.current === 'numbers' ? NUMBER_SIGN_IDS : LETTER_SIGN_IDS
-                const matches = classifySign(landmarks, pool).slice(0, 3)
+                const bestMatch = classifySign(landmarks, pool)[0] ?? null
                 const features = extractHandFeatures(landmarks)
-                const bestMatched = matches[0] && matches[0].score >= 78
+                const bestMatched = Boolean(bestMatch && bestMatch.score >= 78)
                 drawHandSkeleton(canvas, landmarks, undefined, bestMatched)
 
                 if (now - lastUiUpdate > 160) {
                   lastUiUpdate = now
                   setHandDetected(true)
-                  setLabMatches(matches)
+                  setLabMatch(bestMatch)
                   setLabFingerCurls(features.curls)
                 }
               }
@@ -657,14 +657,14 @@ export function WebcamPractice(props: WebcamPracticeProps) {
                   <div>
                     <span className="eyebrow">Sinal identificado</span>
                     <div className="lab-big-letter">
-                      {labMatches[0] && labMatches[0].score >= 65 ? labMatches[0].signId : '—'}
+                      {labMatch && labMatch.score >= 65 ? labMatch.signId : '—'}
                     </div>
                   </div>
                   <div className="lab-thumb-frame">
-                    {labMatches[0] && labMatches[0].score >= 65 && SIGN_LIBRARY[labMatches[0].signId] ? (
+                    {labMatch && labMatch.score >= 65 && SIGN_LIBRARY[labMatch.signId] ? (
                       <img
-                        src={`/signs/${labMatches[0].signId}.png`}
-                        alt={`Referência em Libras para ${labMatches[0].signId}`}
+                        src={`/signs/${labMatch.signId}.png`}
+                        alt={`Referência em Libras para ${labMatch.signId}`}
                         className="lab-thumb-img"
                         width={84}
                         height={84}
@@ -675,26 +675,10 @@ export function WebcamPractice(props: WebcamPracticeProps) {
                   </div>
                 </div>
                 <p className="lab-sign-note">
-                  {labMatches[0] && labMatches[0].score >= 65 && SIGN_LIBRARY[labMatches[0].signId]
-                    ? SIGN_LIBRARY[labMatches[0].signId].howTo
+                  {labMatch && labMatch.score >= 65 && SIGN_LIBRARY[labMatch.signId]
+                    ? SIGN_LIBRARY[labMatch.signId].howTo
                     : 'Mostre uma mão centralizada à câmera para ver a imagem e a descrição do sinal.'}
                 </p>
-              </div>
-
-              <div className="lab-candidates">
-                <span className="eyebrow">Top 3 candidatos</span>
-                {[0, 1, 2].map((slot) => {
-                  const match = labMatches[slot]
-                  return (
-                    <div key={`candidate-slot-${slot}`} className="candidate-row">
-                      <strong>{match ? match.signId : '—'}</strong>
-                      <div className="candidate-bar">
-                        <div className="candidate-bar-fill" style={{ width: `${match ? match.score : 0}%` }} />
-                      </div>
-                      <span>{match ? `${match.score}%` : '0%'}</span>
-                    </div>
-                  )
-                })}
               </div>
 
               <div className="lab-telemetry">
